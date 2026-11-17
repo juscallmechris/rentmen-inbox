@@ -51,7 +51,7 @@
   #rmi .m .tm{font-size:10.5px;color:var(--muted);margin:2px 6px 0;font-variant-numeric:tabular-nums}
   #rmi .older{display:block;margin:4px auto 10px;border:1px solid var(--rule);background:var(--panel);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:12.5px}
   #rmi form{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--rule);background:var(--panel)}
-  #rmi form textarea{flex:1;resize:none;max-height:140px;font-size:15px}
+  #rmi form textarea{flex:1;resize:none;max-height:140px;font-size:16px}
   #rmi form button{border:0;border-radius:10px;background:var(--accent);color:var(--ink);font-weight:600;padding:0 18px}
   #rmi form button:disabled{opacity:.45;cursor:default}
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
@@ -72,11 +72,18 @@
     if (d < 7 * 86400) return Math.floor(d / 86400) + "d";
     return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
+  var ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
+  function decode(s) {
+    return String(s || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (all, e) {
+      if (e[0] === "#") { var n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(n); } catch (x) { return all; } }
+      var v = ENT[e.toLowerCase()]; return v != null ? v : all;
+    });
+  }
   function text(m) {
     var t = String(m.type_id);
     if (t === "2") return "[Call]"; if (t === "3") return "[Photo]"; if (t === "4") return "[Video]"; if (t === "7") return "[GIF]";
     if (t === "5") return "[Map pin]";
-    return m.message || "";
+    return decode(m.message);
   }
   function ready() { return window.__rmiHeaders && window.__rmiHeaders["rm-authentication"] && window.__rmiBase; }
   function api(path, params) {
