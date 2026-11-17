@@ -15,6 +15,7 @@
     position:fixed;inset:0;z-index:2147483000;display:grid;grid-template-columns:340px minmax(0,1fr);background:var(--bg);color:var(--fg);
     font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
   @media (prefers-color-scheme:dark){#rmi{--bg:#0f1516;--panel:#162022;--rule:#29373a;--fg:#e3ebea;--muted:#93a3a4;--accent:#5cc4c0;--ink:#062223;--bub:#223032;--warn:#f0a35e;color-scheme:dark}}
+  #rmi[hidden],#rmi-switch[hidden],#rmi [hidden]{display:none!important}
   #rmi *{box-sizing:border-box}
   #rmi button{font:inherit;cursor:pointer}
   #rmi .side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--panel)}
