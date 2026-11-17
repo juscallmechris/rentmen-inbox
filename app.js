@@ -56,7 +56,8 @@
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
   #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
-  #rmi-switch{position:fixed;right:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+  #rmi .brand .sw{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
+  #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
   var st = document.createElement("style"); st.textContent = css; document.documentElement.appendChild(st);
@@ -99,7 +100,9 @@
   var root = el("div"); root.id = "rmi";
   var side = el("aside", "side"), main = el("section", "main");
   var top = el("div", "top");
-  var brand = el("div", "brand"); brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"));
+  var brand = el("div", "brand");
+  var toSite = el("button", "sw", "Rentmen view"); toSite.type = "button"; toSite.title = "Show Rentmen's own messenger";
+  brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"), toSite);
   var row1 = el("div", "row");
   var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
@@ -114,8 +117,9 @@
   send.type = "submit"; form.append(box, send);
   main.append(head, thread, err, form);
   root.append(side, main);
-  var sw = el("button", null, "Rentmen view"); sw.id = "rmi-switch"; sw.type = "button";
-  sw.onclick = function () { var on = root.hidden; root.hidden = !on; sw.textContent = on ? "Rentmen view" : "Inbox view"; };
+  var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
+  toSite.onclick = function () { root.hidden = true; sw.hidden = false; };
+  sw.onclick = function () { root.hidden = false; sw.hidden = true; loadList(false).then(refreshOpen).catch(function () {}); };
   document.body.append(root, sw);
   form.hidden = true;
   thread.append(el("div", "empty", "Connecting to Rentmen…"));
@@ -125,27 +129,35 @@
   unread.onclick = function () { S.unreadOnly = !S.unreadOnly; unread.setAttribute("aria-pressed", S.unreadOnly); renderList(); };
 
   // ---------- conversation list ----------
-  function loadList() {
+  // full = walk back through every page with activity in the last 30 days (on start);
+  // otherwise only the first two pages, merged into what's already loaded (the regular refresh).
+  function loadList(full) {
     if (S.loading) return Promise.resolve();
     S.loading = true;
-    var cutoff = Date.now() - DAYS * 86400000, all = [], seen = {};
+    var cutoff = Date.now() - DAYS * 86400000;
+    var byId = {};
+    S.convs.forEach(function (c) { byId[c.conversation_id] = c; });
+    function publish() {
+      S.convs = Object.keys(byId).map(function (k) { return byId[k]; })
+        .filter(function (c) { return ts(c.time) >= cutoff; })
+        .sort(function (a, b) { return ts(b.time) - ts(a.time); });
+      if (S.open) { var cur = byId[S.open.conversation_id]; if (cur) S.open = cur; }
+      wantLocations(S.convs.map(function (c) { return c.user && c.user.username; }).filter(Boolean));
+      renderCities(); renderList();
+    }
     function page(p) {
       return api("conversations/get", { page: String(p), searchKeyword: "", filters: "" }).then(function (r) {
         var cs = r.conversations || [], fresh = 0;
-        cs.forEach(function (c) {
-          var t = ts(c.time);
-          if (t >= cutoff && !seen[c.conversation_id]) { seen[c.conversation_id] = 1; all.push(c); fresh++; }
-        });
+        cs.forEach(function (c) { if (ts(c.time) >= cutoff) { byId[c.conversation_id] = c; fresh++; } });
+        if (full) publish();
         var more = r.pagination && r.pagination.next;
-        if (more && (fresh > 0 || p === 1) && p < 60) return sleep(400).then(function () { return page(p + 1); });
+        var limit = full ? 60 : 2;
+        if (more && (fresh > 0 || p === 1) && p < limit) return sleep(400).then(function () { return page(p + 1); });
       });
     }
     return page(1).then(function () {
-      all.sort(function (a, b) { return ts(b.time) - ts(a.time); });
-      S.convs = all;
-      wantLocations(all.map(function (c) { return c.user && c.user.username; }).filter(Boolean));
-      renderCities(); renderList();
-      if (!S.open) { thread.textContent = ""; thread.append(el("div", "empty", all.length ? "Pick a conversation." : "No conversations in the last " + DAYS + " days.")); }
+      publish();
+      if (!S.open) { thread.textContent = ""; thread.append(el("div", "empty", S.convs.length ? "Pick a conversation." : "No conversations in the last " + DAYS + " days.")); }
     }).finally(function () { S.loading = false; });
   }
 
@@ -189,6 +201,7 @@
     head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a);
   }
 
+  function same(c) { return !!S.open && S.open.conversation_id === c.conversation_id; }
   function fetchPage(c, p) {
     return api("conversations/open", { conversationID: String(c.conversation_id), page: String(p), searchKeyword: "" });
   }
@@ -201,7 +214,7 @@
     var cutoff = Date.now() - DAYS * 86400000;
     function more(p) {
       return fetchPage(c, p).then(function (r) {
-        if (S.open !== c) return;
+        if (!same(c)) return;
         if (r.me != null) S.me = r.me;
         S.msgs = (r.messages || []).concat(S.msgs);
         S.olderPage = p;
@@ -211,7 +224,7 @@
       });
     }
     more(1).then(function () {
-      if (S.open !== c) return;
+      if (!same(c)) return;
       renderThread(true);
       if (+c.total_unread > 0) {
         api("removeUnreadMessages", { conversationID: String(c.conversation_id) }).catch(function () {});
@@ -252,7 +265,7 @@
   function refreshOpen() {
     var c = S.open; if (!c) return Promise.resolve();
     return fetchPage(c, 1).then(function (r) {
-      if (S.open !== c) return;
+      if (!same(c)) return;
       var atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
       var before = S.msgs.length;
       S.msgs = S.msgs.concat(r.messages || []);
@@ -271,7 +284,7 @@
       .then(function (r) {
         if (r && r.success === 0) throw new Error((r.message || r.error || "Rentmen didn't accept it").toString());
         box.value = "";
-        return refreshOpen().then(loadList);
+        return refreshOpen().then(function () { return loadList(false); });
       })
       .catch(function (e) { err.textContent = "Not sent: " + e.message + ". Your text is still in the box."; })
       .finally(function () { S.sending = false; send.disabled = false; box.focus(); });
@@ -281,8 +294,8 @@
   // ---------- start ----------
   (function wait(n) {
     if (ready()) {
-      loadList().catch(function (e) { thread.textContent = ""; thread.append(el("div", "empty", "Couldn't load your inbox: " + e.message)); });
-      setInterval(function () { if (!root.hidden && !document.hidden) { loadList().then(refreshOpen).catch(function () {}); } }, POLL_MS);
+      loadList(true).catch(function (e) { thread.textContent = ""; thread.append(el("div", "empty", "Couldn't load your inbox: " + e.message)); });
+      setInterval(function () { if (!root.hidden && !document.hidden) { loadList(false).then(refreshOpen).catch(function () {}); } }, POLL_MS);
       return;
     }
     if (n > 40) {
