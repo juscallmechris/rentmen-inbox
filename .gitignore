@@ -1,0 +1,4 @@
+# Private data never goes in this repository
+locations.real.json
+*.user.js
+*.zip

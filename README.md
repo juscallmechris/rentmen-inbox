@@ -1,0 +1,23 @@
+# Rentmen Inbox
+
+A cleaner personal interface for the Rentmen messenger. It runs on top of
+`appwebchat.rent.men` in your own browser, under your own login, and uses Rentmen's
+own requests to read and send messages.
+
+- **Computers (Chrome or Edge):** load this folder at `chrome://extensions` → Developer mode → Load unpacked.
+- **iPhone (Safari):** build `rentmen-inbox.user.js` with `tools/build_userscript.py` and install it with the free Userscripts app.
+
+## Features
+- Last 30 days of conversations, newest first, with each person's profile city
+- Search by name or city, city filter, Unread and Needs reply filters
+- Bold unread rows, "You:" for your last message, "Reply" tag when they messaged last
+- Read and reply (Enter sends on computers; return adds a line on phones)
+- View and send photos; unsend your own messages
+- Replies alert the other person the same way Rentmen's own messenger does
+- Optional phone alerts via ntfy, switched on only on the device that should send them
+
+## Privacy
+`locations.json` here is an empty placeholder. Your real contacts list (usernames and
+cities) stays only on your own devices and is never committed.
+
+See `CHANGELOG.md` for the version history.

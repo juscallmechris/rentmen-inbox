@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Rentmen Inbox",
+  "version": "1.0.0",
+  "description": "A cleaner, faster inbox for your Rentmen messages: last 30 days, each person's city, and quick replies.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://rent.men/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://appwebchat.rent.men/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://appwebchat.rent.men/*"], "js": ["bridge.js"], "run_at": "document_idle" },
+    { "matches": ["https://appwebchat.rent.men/*"], "js": ["app.js"], "run_at": "document_idle", "world": "MAIN" }
+  ],
+  "web_accessible_resources": [{ "resources": ["locations.json"], "matches": ["https://appwebchat.rent.men/*"] }]
+}

@@ -1,0 +1,296 @@
+// Rentmen Inbox: a cleaner view over Rentmen's own messenger.
+// Shows conversations active in the last 30 days, each person's city, and lets you reply.
+// Everything goes through Rentmen's own chat requests under your login.
+(function () {
+  "use strict";
+  if (window.__rmiLoaded) return;
+  window.__rmiLoaded = true;
+
+  var DAYS = 30, POLL_MS = 20000;
+  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, locs: {}, loading: false, olderPage: 0, hasOlder: false, sending: false };
+
+  // ---------- style ----------
+  var css = `
+  #rmi{--bg:#f3f5f5;--panel:#fff;--rule:#dde3e3;--fg:#132022;--muted:#5d6b6d;--accent:#0f6b6b;--ink:#fff;--bub:#e7ecec;--warn:#b54708;
+    position:fixed;inset:0;z-index:2147483000;display:grid;grid-template-columns:340px minmax(0,1fr);background:var(--bg);color:var(--fg);
+    font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+  @media (prefers-color-scheme:dark){#rmi{--bg:#0f1516;--panel:#162022;--rule:#29373a;--fg:#e3ebea;--muted:#93a3a4;--accent:#5cc4c0;--ink:#062223;--bub:#223032;--warn:#f0a35e;color-scheme:dark}}
+  #rmi *{box-sizing:border-box}
+  #rmi button{font:inherit;cursor:pointer}
+  #rmi .side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--panel)}
+  #rmi .top{padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--rule)}
+  #rmi .brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #rmi .brand b{font-size:16px}
+  #rmi .brand small{color:var(--muted);font-size:12px}
+  #rmi .row{display:flex;gap:6px}
+  #rmi input,#rmi select,#rmi textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;min-width:0}
+  #rmi .row input{flex:1}
+  #rmi .tog{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:12.5px;white-space:nowrap}
+  #rmi .tog[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+  #rmi .list{overflow-y:auto;min-height:0;flex:1}
+  #rmi .c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--fg);padding:10px 14px}
+  #rmi .c:hover{background:var(--bg)}
+  #rmi .c[aria-current=true]{background:var(--bub)}
+  #rmi .c .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .c .t{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #rmi .c .l{font-size:12px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .c .p{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .c.unread .n::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:1px}
+  #rmi .main{display:flex;flex-direction:column;min-height:0;min-width:0}
+  #rmi .head{padding:14px 20px 10px;border-bottom:1px solid var(--rule);background:var(--panel);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  #rmi .head h2{margin:0;font-size:17px}
+  #rmi .head .sub{color:var(--muted);font-size:13px}
+  #rmi .head a{color:var(--accent);font-size:13px;margin-left:auto}
+  #rmi .thread{flex:1;min-height:0;overflow-y:auto;padding:12px 20px 20px}
+  #rmi .day{text-align:center;color:var(--muted);font-size:11.5px;margin:14px 0 6px}
+  #rmi .m{display:flex;flex-direction:column;align-items:flex-start;margin:3px 0}
+  #rmi .m.me{align-items:flex-end}
+  #rmi .b{max-width:min(62ch,78%);padding:7px 12px;border-radius:14px;background:var(--bub);white-space:pre-wrap;overflow-wrap:anywhere}
+  #rmi .m.me .b{background:var(--accent);color:var(--ink)}
+  #rmi .m .tm{font-size:10.5px;color:var(--muted);margin:2px 6px 0;font-variant-numeric:tabular-nums}
+  #rmi .older{display:block;margin:4px auto 10px;border:1px solid var(--rule);background:var(--panel);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:12.5px}
+  #rmi form{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--rule);background:var(--panel)}
+  #rmi form textarea{flex:1;resize:none;max-height:140px;font-size:15px}
+  #rmi form button{border:0;border-radius:10px;background:var(--accent);color:var(--ink);font-weight:600;padding:0 18px}
+  #rmi form button:disabled{opacity:.45;cursor:default}
+  #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
+  #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
+  #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
+  #rmi-switch{position:fixed;right:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+  @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
+  `;
+  var st = document.createElement("style"); st.textContent = css; document.documentElement.appendChild(st);
+
+  // ---------- helpers ----------
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function ts(t) { var n = Number(t); return isFinite(n) && n > 1e9 ? n * 1000 : Date.parse(t) || 0; }
+  function ago(ms) {
+    var d = (Date.now() - ms) / 1000;
+    if (d < 60) return "now"; if (d < 3600) return Math.floor(d / 60) + "m"; if (d < 86400) return Math.floor(d / 3600) + "h";
+    if (d < 7 * 86400) return Math.floor(d / 86400) + "d";
+    return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  function text(m) {
+    var t = String(m.type_id);
+    if (t === "2") return "[Call]"; if (t === "3") return "[Photo]"; if (t === "4") return "[Video]"; if (t === "7") return "[GIF]";
+    if (t === "5") return "[Map pin]";
+    return m.message || "";
+  }
+  function ready() { return window.__rmiHeaders && window.__rmiHeaders["rm-authentication"] && window.__rmiBase; }
+  function api(path, params) {
+    return fetch(window.__rmiBase + path, { method: "POST", headers: window.__rmiHeaders, body: new URLSearchParams(params).toString() })
+      .then(function (r) { if (!r.ok) throw new Error("Rentmen answered " + r.status); return r.json(); });
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ---------- locations (via the extension's background worker) ----------
+  function wantLocations(names) {
+    var need = names.filter(function (n) { return !(n.toLowerCase() in S.locs); });
+    if (need.length) window.postMessage({ rmi: "loc-req", names: need }, location.origin);
+  }
+  window.addEventListener("message", function (e) {
+    if (e.source !== window || !e.data || e.data.rmi !== "loc-res") return;
+    Object.keys(e.data.map).forEach(function (k) { S.locs[k] = e.data.map[k]; });
+    renderList(); renderHead();
+  });
+  function loc(n) { return S.locs[(n || "").toLowerCase()] || ""; }
+
+  // ---------- UI shell ----------
+  var root = el("div"); root.id = "rmi";
+  var side = el("aside", "side"), main = el("section", "main");
+  var top = el("div", "top");
+  var brand = el("div", "brand"); brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"));
+  var row1 = el("div", "row");
+  var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
+  var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
+  row1.append(q, unread);
+  var city = el("select"); city.setAttribute("aria-label", "City");
+  top.append(brand, row1, city);
+  var list = el("div", "list");
+  side.append(top, list);
+  var head = el("div", "head"), thread = el("div", "thread"), err = el("div", "err");
+  var form = el("form"), box = el("textarea"), send = el("button", null, "Send");
+  box.rows = 2; box.placeholder = "Write a reply. Enter sends, Shift+Enter for a new line"; box.setAttribute("aria-label", "Reply");
+  send.type = "submit"; form.append(box, send);
+  main.append(head, thread, err, form);
+  root.append(side, main);
+  var sw = el("button", null, "Rentmen view"); sw.id = "rmi-switch"; sw.type = "button";
+  sw.onclick = function () { var on = root.hidden; root.hidden = !on; sw.textContent = on ? "Rentmen view" : "Inbox view"; };
+  document.body.append(root, sw);
+  form.hidden = true;
+  thread.append(el("div", "empty", "Connecting to Rentmen…"));
+
+  q.oninput = function () { S.filter = q.value.trim().toLowerCase(); renderList(); };
+  city.onchange = function () { S.city = city.value; renderList(); };
+  unread.onclick = function () { S.unreadOnly = !S.unreadOnly; unread.setAttribute("aria-pressed", S.unreadOnly); renderList(); };
+
+  // ---------- conversation list ----------
+  function loadList() {
+    if (S.loading) return Promise.resolve();
+    S.loading = true;
+    var cutoff = Date.now() - DAYS * 86400000, all = [], seen = {};
+    function page(p) {
+      return api("conversations/get", { page: String(p), searchKeyword: "", filters: "" }).then(function (r) {
+        var cs = r.conversations || [], fresh = 0;
+        cs.forEach(function (c) {
+          var t = ts(c.time);
+          if (t >= cutoff && !seen[c.conversation_id]) { seen[c.conversation_id] = 1; all.push(c); fresh++; }
+        });
+        var more = r.pagination && r.pagination.next;
+        if (more && (fresh > 0 || p === 1) && p < 60) return sleep(400).then(function () { return page(p + 1); });
+      });
+    }
+    return page(1).then(function () {
+      all.sort(function (a, b) { return ts(b.time) - ts(a.time); });
+      S.convs = all;
+      wantLocations(all.map(function (c) { return c.user && c.user.username; }).filter(Boolean));
+      renderCities(); renderList();
+      if (!S.open) { thread.textContent = ""; thread.append(el("div", "empty", all.length ? "Pick a conversation." : "No conversations in the last " + DAYS + " days.")); }
+    }).finally(function () { S.loading = false; });
+  }
+
+  function renderCities() {
+    var counts = {};
+    S.convs.forEach(function (c) { var l = loc(c.user.username); if (l) counts[l] = (counts[l] || 0) + 1; });
+    var cur = city.value; city.textContent = "";
+    var o = el("option", null, "All cities"); o.value = ""; city.append(o);
+    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (l) { var x = el("option", null, l + " (" + counts[l] + ")"); x.value = l; city.append(x); });
+    city.value = cur;
+  }
+
+  function renderList() {
+    list.textContent = "";
+    var shown = S.convs.filter(function (c) {
+      var n = c.user.username, l = loc(n);
+      if (S.unreadOnly && !(+c.total_unread > 0)) return false;
+      if (S.city && l !== S.city) return false;
+      if (S.filter && n.toLowerCase().indexOf(S.filter) < 0 && l.toLowerCase().indexOf(S.filter) < 0) return false;
+      return true;
+    });
+    shown.forEach(function (c) {
+      var b = el("button", "c" + (+c.total_unread > 0 ? " unread" : "")); b.type = "button";
+      b.setAttribute("aria-current", S.open && S.open.conversation_id === c.conversation_id);
+      var lm = c.last_message || {};
+      var who = S.me != null && String(lm.user_id) === String(S.me) ? "You: " : "";
+      b.append(el("span", "n", c.user.username), el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), el("span", "p", who + (text(lm) || "")));
+      b.onclick = function () { openConv(c); };
+      list.append(b);
+    });
+    if (!shown.length && S.convs.length) list.append(el("div", "empty", "No conversations match."));
+  }
+
+  // ---------- thread ----------
+  function renderHead() {
+    head.textContent = "";
+    if (!S.open) return;
+    var n = S.open.user.username;
+    var back = el("button", "back", "← Inbox"); back.type = "button"; back.onclick = function () { root.classList.remove("reading"); };
+    var a = el("a", null, "Profile"); a.href = "https://rent.men/" + encodeURIComponent(n); a.target = "_blank"; a.rel = "noopener";
+    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a);
+  }
+
+  function fetchPage(c, p) {
+    return api("conversations/open", { conversationID: String(c.conversation_id), page: String(p), searchKeyword: "" });
+  }
+
+  function openConv(c) {
+    S.open = c; S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = "";
+    root.classList.add("reading"); renderHead(); renderList();
+    thread.textContent = ""; thread.append(el("div", "empty", "Loading…"));
+    form.hidden = false; box.focus();
+    var cutoff = Date.now() - DAYS * 86400000;
+    function more(p) {
+      return fetchPage(c, p).then(function (r) {
+        if (S.open !== c) return;
+        if (r.me != null) S.me = r.me;
+        S.msgs = (r.messages || []).concat(S.msgs);
+        S.olderPage = p;
+        S.hasOlder = !!(r.pagination && r.pagination.next);
+        var oldest = S.msgs.length ? ts(S.msgs[0].time) : 0;
+        if (S.hasOlder && oldest > cutoff && p < 20) return sleep(300).then(function () { return more(p + 1); });
+      });
+    }
+    more(1).then(function () {
+      if (S.open !== c) return;
+      renderThread(true);
+      if (+c.total_unread > 0) {
+        api("removeUnreadMessages", { conversationID: String(c.conversation_id) }).catch(function () {});
+        c.total_unread = 0; renderList();
+      }
+    }).catch(function (e) { err.textContent = "Couldn't load this conversation: " + e.message; });
+  }
+
+  function renderThread(toEnd) {
+    var keep = thread.scrollHeight - thread.scrollTop;
+    thread.textContent = "";
+    var seen = {}, msgs = S.msgs.filter(function (m) { if (seen[m.message_id]) return false; seen[m.message_id] = 1; return true; })
+      .sort(function (a, b) { return ts(a.time) - ts(b.time); });
+    S.msgs = msgs;
+    if (S.hasOlder) {
+      var ob = el("button", "older", "Load older messages"); ob.type = "button";
+      ob.onclick = function () {
+        ob.disabled = true;
+        fetchPage(S.open, S.olderPage + 1).then(function (r) {
+          S.msgs = (r.messages || []).concat(S.msgs); S.olderPage++; S.hasOlder = !!(r.pagination && r.pagination.next); renderThread(false);
+        }).catch(function (e) { err.textContent = "Couldn't load older messages: " + e.message; ob.disabled = false; });
+      };
+      thread.append(ob);
+    }
+    var lastDay = "";
+    msgs.forEach(function (m) {
+      var d = new Date(ts(m.time)), day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      if (day !== lastDay) { thread.append(el("div", "day", day)); lastDay = day; }
+      var mine = S.me != null && String(m.user_id) === String(S.me);
+      var w = el("div", "m" + (mine ? " me" : ""));
+      w.append(el("div", "b", text(m) || "[no text]"), el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
+      thread.append(w);
+    });
+    if (!msgs.length) thread.append(el("div", "empty", "No messages yet."));
+    if (toEnd) thread.scrollTop = thread.scrollHeight; else thread.scrollTop = thread.scrollHeight - keep;
+  }
+
+  function refreshOpen() {
+    var c = S.open; if (!c) return Promise.resolve();
+    return fetchPage(c, 1).then(function (r) {
+      if (S.open !== c) return;
+      var atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+      var before = S.msgs.length;
+      S.msgs = S.msgs.concat(r.messages || []);
+      renderThread(false);
+      if (atEnd || S.msgs.length !== before) thread.scrollTop = thread.scrollHeight;
+    });
+  }
+
+  // ---------- sending ----------
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    var t = box.value.trim();
+    if (!t || !S.open || S.sending) return;
+    S.sending = true; send.disabled = true; err.textContent = "";
+    api("messages/send", { conversationID: String(S.open.conversation_id), message: t, type_id: "1", source: "1" })
+      .then(function (r) {
+        if (r && r.success === 0) throw new Error((r.message || r.error || "Rentmen didn't accept it").toString());
+        box.value = "";
+        return refreshOpen().then(loadList);
+      })
+      .catch(function (e) { err.textContent = "Not sent: " + e.message + ". Your text is still in the box."; })
+      .finally(function () { S.sending = false; send.disabled = false; box.focus(); });
+  };
+  box.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+
+  // ---------- start ----------
+  (function wait(n) {
+    if (ready()) {
+      loadList().catch(function (e) { thread.textContent = ""; thread.append(el("div", "empty", "Couldn't load your inbox: " + e.message)); });
+      setInterval(function () { if (!root.hidden && !document.hidden) { loadList().then(refreshOpen).catch(function () {}); } }, POLL_MS);
+      return;
+    }
+    if (n > 40) {
+      thread.textContent = "";
+      thread.append(el("div", "empty", "Couldn't connect to Rentmen. Make sure you're logged in, switch to the Rentmen view, open any conversation, then switch back."));
+      var retry = setInterval(function () { if (ready()) { clearInterval(retry); wait(0); } }, 2000);
+      return;
+    }
+    setTimeout(function () { wait(n + 1); }, 500);
+  })(0);
+})();
