@@ -54,6 +54,9 @@
   #rmi form textarea{flex:1;resize:none;max-height:140px;font-size:16px}
   #rmi form button{border:0;border-radius:10px;background:var(--accent);color:var(--ink);font-weight:600;padding:0 18px}
   #rmi form button:disabled{opacity:.45;cursor:default}
+  #rmi .m .act{margin:3px 4px 0;border:1px solid var(--rule);background:var(--panel);color:var(--warn);border-radius:8px;padding:3px 10px;font-size:12px}
+  #rmi .m.me .b{cursor:pointer}
+  #rmi .head .del{border:1px solid var(--rule);background:none;color:var(--warn);border-radius:8px;padding:3px 10px;font-size:12px}
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
   #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
@@ -89,6 +92,18 @@
   function api(path, params) {
     return fetch(window.__rmiBase + path, { method: "POST", headers: window.__rmiHeaders, body: new URLSearchParams(params).toString() })
       .then(function (r) { if (!r.ok) throw new Error("Rentmen answered " + r.status); return r.json(); });
+  }
+  // Same follow-up Rentmen's own messenger does after a send or unsend: tell its live chat
+  // server (so the other person's screen updates) and, for new messages, trigger their push alert.
+  function notify(action, tokens) {
+    if (!tokens) return;
+    try {
+      var ws = window.__rmiWS;
+      if (ws && ws.readyState === 1 && tokens.room && tokens.message) ws.send(JSON.stringify({ action: action, room: tokens.room, token: tokens.message }));
+    } catch (e) {}
+    if (action === "txt" && tokens.push) {
+      fetch(window.__rmiBase.replace(/chat\/$/, "") + "notifications/push/send", { method: "POST", headers: window.__rmiHeaders, body: new URLSearchParams({ pushToken: tokens.push }).toString() }).catch(function () {});
+    }
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -206,7 +221,9 @@
     var n = S.open.user.username;
     var back = el("button", "back", "← Inbox"); back.type = "button"; back.onclick = function () { root.classList.remove("reading"); };
     var a = el("a", null, "Profile"); a.href = "https://rent.men/" + encodeURIComponent(n); a.target = "_blank"; a.rel = "noopener";
-    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a);
+    var del = el("button", "del", "Delete chat"); del.type = "button";
+    del.onclick = function () { deleteConv(S.open); };
+    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a, del);
   }
 
   function same(c) { return !!S.open && S.open.conversation_id === c.conversation_id; }
@@ -263,7 +280,17 @@
       if (day !== lastDay) { thread.append(el("div", "day", day)); lastDay = day; }
       var mine = S.me != null && String(m.user_id) === String(S.me);
       var w = el("div", "m" + (mine ? " me" : ""));
-      w.append(el("div", "b", text(m) || "[no text]"), el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
+      var bub = el("div", "b", text(m) || "[no text]");
+      w.append(bub, el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
+      if (mine) {
+        bub.title = "Tap for options";
+        bub.onclick = function () {
+          var ex = w.querySelector(".act"); if (ex) { ex.remove(); return; }
+          var u = el("button", "act", "Unsend"); u.type = "button";
+          u.onclick = function () { unsend(m, u); };
+          w.append(u);
+        };
+      }
       thread.append(w);
     });
     if (!msgs.length) thread.append(el("div", "empty", "No messages yet."));
@@ -282,6 +309,34 @@
     });
   }
 
+  // ---------- unsend / delete ----------
+  function unsend(m, btn) {
+    if (!S.open || !window.confirm("Unsend this message? It will be removed for both of you.")) return;
+    var c = S.open; btn.disabled = true; err.textContent = "";
+    api("messages/unsend", { conversationID: String(c.conversation_id), messageID: String(m.message_id), source: "1" })
+      .then(function (r) {
+        if (!r || +r.success !== 1) throw new Error("Rentmen didn't allow it");
+        notify("unsend", r.tokens);
+        S.msgs = S.msgs.filter(function (x) { return x.message_id !== m.message_id; });
+        if (same(c)) renderThread(false);
+        return loadList(false);
+      })
+      .catch(function (e) { err.textContent = "Couldn't unsend: " + e.message + "."; btn.disabled = false; });
+  }
+  function deleteConv(c) {
+    if (!c || !window.confirm("Delete your whole conversation with " + c.user.username + "? This removes it from your inbox and can't be undone.")) return;
+    err.textContent = "";
+    api("conversations/delete", { conversationID: String(c.conversation_id) })
+      .then(function (r) {
+        if (!r || +r.success !== 1) throw new Error("Rentmen didn't allow it");
+        S.convs = S.convs.filter(function (x) { return x.conversation_id !== c.conversation_id; });
+        S.open = null; S.msgs = []; form.hidden = true; head.textContent = "";
+        thread.textContent = ""; thread.append(el("div", "empty", "Conversation deleted."));
+        root.classList.remove("reading"); renderList();
+      })
+      .catch(function (e) { err.textContent = "Couldn't delete: " + e.message + "."; });
+  }
+
   // ---------- sending ----------
   form.onsubmit = function (e) {
     e.preventDefault();
@@ -291,6 +346,7 @@
     api("messages/send", { conversationID: String(S.open.conversation_id), message: t, type_id: "1", source: "1" })
       .then(function (r) {
         if (r && r.success === 0) throw new Error((r.message || r.error || "Rentmen didn't accept it").toString());
+        notify("txt", r && r.tokens);
         box.value = "";
         return refreshOpen().then(function () { return loadList(false); });
       })
