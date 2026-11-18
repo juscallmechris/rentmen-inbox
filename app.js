@@ -56,7 +56,6 @@
   #rmi form button:disabled{opacity:.45;cursor:default}
   #rmi .m .act{margin:3px 4px 0;border:1px solid var(--rule);background:var(--panel);color:var(--warn);border-radius:8px;padding:3px 10px;font-size:12px}
   #rmi .m.me .b{cursor:pointer}
-  #rmi .head .del{border:1px solid var(--rule);background:none;color:var(--warn);border-radius:8px;padding:3px 10px;font-size:12px}
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
   #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
@@ -221,9 +220,7 @@
     var n = S.open.user.username;
     var back = el("button", "back", "← Inbox"); back.type = "button"; back.onclick = function () { root.classList.remove("reading"); };
     var a = el("a", null, "Profile"); a.href = "https://rent.men/" + encodeURIComponent(n); a.target = "_blank"; a.rel = "noopener";
-    var del = el("button", "del", "Delete chat"); del.type = "button";
-    del.onclick = function () { deleteConv(S.open); };
-    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a, del);
+    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a);
   }
 
   function same(c) { return !!S.open && S.open.conversation_id === c.conversation_id; }
@@ -309,7 +306,7 @@
     });
   }
 
-  // ---------- unsend / delete ----------
+  // ---------- unsend (deleting whole conversations is intentionally not offered) ----------
   function unsend(m, btn) {
     if (!S.open || !window.confirm("Unsend this message? It will be removed for both of you.")) return;
     var c = S.open; btn.disabled = true; err.textContent = "";
@@ -323,20 +320,6 @@
       })
       .catch(function (e) { err.textContent = "Couldn't unsend: " + e.message + "."; btn.disabled = false; });
   }
-  function deleteConv(c) {
-    if (!c || !window.confirm("Delete your whole conversation with " + c.user.username + "? This removes it from your inbox and can't be undone.")) return;
-    err.textContent = "";
-    api("conversations/delete", { conversationID: String(c.conversation_id) })
-      .then(function (r) {
-        if (!r || +r.success !== 1) throw new Error("Rentmen didn't allow it");
-        S.convs = S.convs.filter(function (x) { return x.conversation_id !== c.conversation_id; });
-        S.open = null; S.msgs = []; form.hidden = true; head.textContent = "";
-        thread.textContent = ""; thread.append(el("div", "empty", "Conversation deleted."));
-        root.classList.remove("reading"); renderList();
-      })
-      .catch(function (e) { err.textContent = "Couldn't delete: " + e.message + "."; });
-  }
-
   // ---------- sending ----------
   form.onsubmit = function (e) {
     e.preventDefault();
