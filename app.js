@@ -395,6 +395,63 @@
   };
   box.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
 
+  // ---------- phone alerts ----------
+  // Runs only on the device where alerts were switched on (it stores a private ntfy topic).
+  // Checks the newest conversations every 30 seconds, even when the tab is in the background,
+  // and sends "New message · name · city" to that topic. Never sends message text.
+  (function alerts() {
+    function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    var me = Math.random().toString(36).slice(2);
+    var seen = {}; try { seen = JSON.parse(lsGet("rmiAlertSeen") || "{}"); } catch (e) { seen = {}; }
+    var primed = Object.keys(seen).length > 0, fails = 0, pausedSent = false, busy = false;
+    function topic() { return (lsGet("rmiAlertTopic") || "").trim(); }
+    function push(title, body, prio) {
+      var t = topic(); if (!t) return Promise.resolve();
+      return fetch("https://ntfy.sh/" + encodeURIComponent(t), {
+        method: "POST", body: body,
+        headers: { "Title": title, "Priority": String(prio || 4), "Click": "https://appwebchat.rent.men/", "Tags": "speech_balloon" }
+      }).catch(function () {});
+    }
+    window.__rmiAlertTest = function () { return push("New message", "Test alert from your inbox · alerts are on", 4); };
+    function haveLock() {
+      var now = Date.now(), l = null; try { l = JSON.parse(lsGet("rmiAlertLock") || "null"); } catch (e) {}
+      if (!l || l.id === me || now - l.t > 90000) { lsSet("rmiAlertLock", JSON.stringify({ id: me, t: now })); return true; }
+      return false;
+    }
+    function check() {
+      if (busy || !topic() || !ready() || !haveLock()) return;
+      busy = true;
+      api("conversations/get", { page: "1", searchKeyword: "", filters: "" }).then(function (r) {
+        var cs = (r && r.conversations) || [];
+        if (!r || !Array.isArray(r.conversations)) throw new Error("no data");
+        fails = 0; pausedSent = false;
+        var fresh = [];
+        cs.forEach(function (c) {
+          var lm = c.last_message; if (!lm || !c.user) return;
+          var key = String(c.conversation_id), id = String(lm.message_id);
+          var incoming = String(lm.user_id) === String(c.user.user_id);
+          if (primed && incoming && seen[key] !== id) fresh.push(c);
+          seen[key] = id;
+        });
+        primed = true;
+        lsSet("rmiAlertSeen", JSON.stringify(seen));
+        if (fresh.length > 4) return push("New messages", fresh.length + " new conversations: " + fresh.slice(0, 6).map(function (c) { return c.user.username; }).join(", "));
+        return fresh.reduce(function (p, c) {
+          var l = loc(c.user.username);
+          return p.then(function () { return push("New message", c.user.username + (l ? " · " + l : "")); });
+        }, Promise.resolve());
+      }).catch(function () {
+        fails++;
+        if (fails >= 6 && !pausedSent) { pausedSent = true; push("Alerts paused", "Your inbox on the mini PC can't reach the site. Check it's on and logged in.", 3); }
+      }).finally(function () { busy = false; });
+    }
+    var src = "setInterval(function(){postMessage(1)},30000)";
+    try { var w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" }))); w.onmessage = check; }
+    catch (e) { setInterval(check, 30000); }
+    setTimeout(check, 8000);
+  })();
+
   // ---------- start ----------
   (function wait(n) {
     if (ready()) {
