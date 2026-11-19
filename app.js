@@ -56,6 +56,10 @@
   #rmi form button:disabled{opacity:.45;cursor:default}
   #rmi .m .act{margin:3px 4px 0;border:1px solid var(--rule);background:var(--panel);color:var(--warn);border-radius:8px;padding:3px 10px;font-size:12px}
   #rmi .m.me .b{cursor:pointer}
+  #rmi .ph{display:block;max-width:220px;max-height:300px;border-radius:12px;cursor:zoom-in}
+  #rmi .m .b.pic{padding:4px;background:transparent}
+  #rmi form .att{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:10px;padding:0 12px;font-size:18px}
+  #rmi .up{font-size:12.5px;color:var(--muted);padding:6px 20px 0}
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
   #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
@@ -98,9 +102,10 @@
     if (!tokens) return;
     try {
       var ws = window.__rmiWS;
-      if (ws && ws.readyState === 1 && tokens.room && tokens.message) ws.send(JSON.stringify({ action: action, room: tokens.room, token: tokens.message }));
+      var room = tokens.room || S.room;
+      if (ws && ws.readyState === 1 && room && tokens.message) ws.send(JSON.stringify({ action: action, room: room, token: tokens.message }));
     } catch (e) {}
-    if (action === "txt" && tokens.push) {
+    if ((action === "txt" || action === "photo") && tokens.push) {
       fetch(window.__rmiBase.replace(/chat\/$/, "") + "notifications/push/send", { method: "POST", headers: window.__rmiHeaders, body: new URLSearchParams({ pushToken: tokens.push }).toString() }).catch(function () {});
     }
   }
@@ -136,8 +141,13 @@
   var head = el("div", "head"), thread = el("div", "thread"), err = el("div", "err");
   var form = el("form"), box = el("textarea"), send = el("button", null, "Send");
   box.rows = 2; box.placeholder = "Write a reply. Enter sends, Shift+Enter for a new line"; box.setAttribute("aria-label", "Reply");
-  send.type = "submit"; form.append(box, send);
-  main.append(head, thread, err, form);
+  send.type = "submit";
+  var att = el("button", "att", "📎"); att.type = "button"; att.title = "Send a photo"; att.setAttribute("aria-label", "Send a photo");
+  var file = el("input"); file.type = "file"; file.accept = "image/jpeg,image/png"; file.hidden = true;
+  att.onclick = function () { if (S.open && !S.sending) file.click(); };
+  form.append(att, box, send, file);
+  var up = el("div", "up"); up.hidden = true;
+  main.append(head, thread, err, up, form);
   root.append(side, main);
   var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
   toSite.onclick = function () { root.hidden = true; sw.hidden = false; };
@@ -238,6 +248,7 @@
       return fetchPage(c, p).then(function (r) {
         if (!same(c)) return;
         if (r.me != null) S.me = r.me;
+        if (r.room) S.room = r.room;
         S.msgs = (r.messages || []).concat(S.msgs);
         S.olderPage = p;
         S.hasOlder = !!(r.pagination && r.pagination.next);
@@ -277,7 +288,16 @@
       if (day !== lastDay) { thread.append(el("div", "day", day)); lastDay = day; }
       var mine = S.me != null && String(m.user_id) === String(S.me);
       var w = el("div", "m" + (mine ? " me" : ""));
-      var bub = el("div", "b", text(m) || "[no text]");
+      var bub;
+      var pj = String(m.type_id) === "3" ? (function () { try { return JSON.parse(m.message); } catch (e) { return null; } })() : null;
+      if (pj && pj.folder_id != null && pj.name) {
+        bub = el("div", "b pic");
+        var base = "https://chatmedia.rent.men/public/chat/photos/";
+        var link = el("a"); link.href = base + "original/" + encodeURIComponent(pj.folder_id) + "/" + encodeURIComponent(pj.name); link.target = "_blank"; link.rel = "noopener";
+        var img = el("img", "ph"); img.loading = "lazy"; img.alt = "Photo"; img.src = base + "thumb/" + encodeURIComponent(pj.folder_id) + "/" + encodeURIComponent(pj.name);
+        img.onerror = function () { bub.className = "b"; bub.textContent = "[Photo]"; };
+        link.append(img); bub.append(link);
+      } else bub = el("div", "b", text(m) || "[no text]");
       w.append(bub, el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
       if (mine) {
         bub.title = "Tap for options";
@@ -320,6 +340,43 @@
       })
       .catch(function (e) { err.textContent = "Couldn't unsend: " + e.message + "."; btn.disabled = false; });
   }
+  // ---------- sending photos ----------
+  // Same steps as Rentmen's own messenger: upload the image, then send it into the conversation.
+  function shrink(f) {
+    if (f.size <= 7.5 * 1024 * 1024) return Promise.resolve(f);
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+        var cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        cv.toBlob(function (b) { b ? res(new File([b], "photo.jpg", { type: "image/jpeg" })) : rej(new Error("couldn't prepare the photo")); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("that file isn't a photo Rentmen accepts (JPG or PNG)")); };
+      img.src = url;
+    });
+  }
+  file.onchange = function () {
+    var f = file.files && file.files[0]; file.value = "";
+    if (!f || !S.open || S.sending) return;
+    var c = S.open;
+    S.sending = true; send.disabled = true; att.disabled = true; err.textContent = ""; up.hidden = false; up.textContent = "Uploading photo…";
+    shrink(f).then(function (ff) {
+      var fd = new FormData(); fd.append("imageFile", ff, /\.(jpe?g|png)$/i.test(ff.name) ? ff.name : "photo.jpg");
+      return fetch(window.__rmiBase.replace(/chat\/$/, "") + "chat/photos/upload", { method: "POST", headers: { "rm-authentication": window.__rmiHeaders["rm-authentication"] }, body: fd })
+        .then(function (r) { if (!r.ok) throw new Error("upload failed (" + r.status + ")"); return r.json(); });
+    }).then(function (r) {
+      if (!r || +r.success !== 1 || !r.photo_id) throw new Error((r && (r.message || r.code)) ? String(r.message || r.code) : "Rentmen didn't accept the photo");
+      up.textContent = "Sending photo…";
+      return api("photos/send", { conversationID: String(c.conversation_id), source: "1", photoID: String(r.photo_id) });
+    }).then(function (r) {
+      if (r && r.success === 0) throw new Error(String(r.message || "Rentmen didn't send it"));
+      notify("photo", r && r.tokens);
+      return refreshOpen().then(function () { return loadList(false); });
+    }).catch(function (e) { err.textContent = "Photo not sent: " + e.message + "."; })
+      .finally(function () { S.sending = false; send.disabled = false; att.disabled = false; up.hidden = true; });
+  };
+
   // ---------- sending ----------
   form.onsubmit = function (e) {
     e.preventDefault();
