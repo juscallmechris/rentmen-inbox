@@ -1,0 +1,48 @@
+# Changelog
+
+Dates are when each version was made (US Central time). Versions before this
+repository existed were rebuilt from the development record; four of them were
+checked byte-for-byte against copies saved on devices at the time
+(1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
+
+## 1.4.0 (Nov 19, 2026)
+- Unread conversations are bold; read ones are slightly dimmer.
+- "You:" reliably marks messages you sent last, from the moment the inbox opens.
+- "Reply" tag when the other person messaged last.
+- New **Needs reply** filter next to Unread.
+- Photos Rentmen has removed show "Photo no longer available".
+
+## 1.3.1 (Nov 18, 2026)
+- Rentmen's `<br />` tags display as real line breaks.
+- Phones: return adds a new line; tap Send to send. Computers: Enter sends, Shift+Enter adds a line.
+
+## 1.3.0 (Nov 18, 2026)
+- Phone alerts through ntfy from the always-on device: "New message · name · city", every 30 seconds, never message text. "Alerts paused" notice if the site can't be reached.
+
+## 1.2.0 (Nov 18, 2026)
+- Photos display as images; tap for full size.
+- 📎 sends a JPG/PNG through Rentmen's photo upload; large photos are shrunk first.
+
+## 1.1.1 (Nov 18, 2026)
+- Removed "Delete chat" to prevent accidental deletion. Unsend remains.
+
+## 1.1.0 (Nov 17, 2026)
+- Unsend your own messages.
+- Replies now notify Rentmen's live chat and trigger the recipient's push alert, like Rentmen's own messenger.
+- (Briefly) Delete chat.
+
+## 1.0.3 (Nov 17, 2026)
+- Apostrophes and other coded characters display correctly.
+- 16px reply box so iPhone doesn't zoom and cut off the screen.
+
+## iPhone version (Nov 16, 2026)
+- Safari userscript build for the Userscripts app.
+
+## 1.0.2 (Nov 16, 2026)
+- "Rentmen view" fully hides the inbox.
+
+## 1.0.1 (Nov 16, 2026)
+- List fills in while loading; refresh checks only the newest pages; header button for Rentmen view.
+
+## 1.0.0 (Nov 16, 2026)
+- First version: last 30 days, profile cities, search, city and Unread filters, read and reply.

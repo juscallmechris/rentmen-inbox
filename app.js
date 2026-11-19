@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, locs: {}, loading: false, olderPage: 0, hasOlder: false, sending: false };
+  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
   var css = `
@@ -36,6 +36,11 @@
   #rmi .c .t{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
   #rmi .c .l{font-size:12px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #rmi .c .p{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .c .n{font-weight:500}
+  #rmi .c.unread .n{font-weight:700}
+  #rmi .c.unread .p{color:var(--fg);font-weight:600}
+  #rmi .c:not(.unread) .n,#rmi .c:not(.unread) .p{opacity:.8}
+  #rmi .c .rt{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-size:10.5px;font-weight:600;vertical-align:2px;opacity:1}
   #rmi .c.unread .n::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:1px}
   #rmi .main{display:flex;flex-direction:column;min-height:0;min-width:0}
   #rmi .head{padding:14px 20px 10px;border-bottom:1px solid var(--rule);background:var(--panel);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -133,7 +138,9 @@
   var row1 = el("div", "row");
   var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
-  row1.append(q, unread);
+  var needs = el("button", "tog", "Needs reply"); needs.type = "button"; needs.setAttribute("aria-pressed", "false");
+  needs.title = "Conversations where they messaged last";
+  row1.append(q, unread, needs);
   var city = el("select"); city.setAttribute("aria-label", "City");
   top.append(brand, row1, city);
   var list = el("div", "list");
@@ -159,6 +166,7 @@
   q.oninput = function () { S.filter = q.value.trim().toLowerCase(); renderList(); };
   city.onchange = function () { S.city = city.value; renderList(); };
   unread.onclick = function () { S.unreadOnly = !S.unreadOnly; unread.setAttribute("aria-pressed", S.unreadOnly); renderList(); };
+  needs.onclick = function () { S.replyOnly = !S.replyOnly; needs.setAttribute("aria-pressed", S.replyOnly); renderList(); };
 
   // ---------- conversation list ----------
   // full = walk back through every page with activity in the last 30 days (on start);
@@ -202,11 +210,14 @@
     city.value = cur;
   }
 
+  // They sent the last message when its author is the other person in the conversation.
+  function theirsLast(c) { var lm = c.last_message; return !!(lm && c.user && String(lm.user_id) === String(c.user.user_id)); }
   function renderList() {
     list.textContent = "";
     var shown = S.convs.filter(function (c) {
       var n = c.user.username, l = loc(n);
       if (S.unreadOnly && !(+c.total_unread > 0)) return false;
+      if (S.replyOnly && !theirsLast(c)) return false;
       if (S.city && l !== S.city) return false;
       if (S.filter && n.toLowerCase().indexOf(S.filter) < 0 && l.toLowerCase().indexOf(S.filter) < 0) return false;
       return true;
@@ -215,8 +226,11 @@
       var b = el("button", "c" + (+c.total_unread > 0 ? " unread" : "")); b.type = "button";
       b.setAttribute("aria-current", S.open && S.open.conversation_id === c.conversation_id);
       var lm = c.last_message || {};
-      var who = S.me != null && String(lm.user_id) === String(S.me) ? "You: " : "";
-      b.append(el("span", "n", c.user.username), el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), el("span", "p", who + (text(lm) || "")));
+      var theirs = theirsLast(c);
+      var who = lm.user_id != null && !theirs ? "You: " : "";
+      var nm = el("span", "n", c.user.username);
+      if (theirs) nm.append(el("span", "rt", "Reply"));
+      b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), el("span", "p", who + (text(lm) || "")));
       b.onclick = function () { openConv(c); };
       list.append(b);
     });
@@ -295,9 +309,9 @@
         var base = "https://chatmedia.rent.men/public/chat/photos/";
         var link = el("a"); link.href = base + "original/" + encodeURIComponent(pj.folder_id) + "/" + encodeURIComponent(pj.name); link.target = "_blank"; link.rel = "noopener";
         var img = el("img", "ph"); img.loading = "lazy"; img.alt = "Photo"; img.src = base + "thumb/" + encodeURIComponent(pj.folder_id) + "/" + encodeURIComponent(pj.name);
-        img.onerror = function () { bub.className = "b"; bub.textContent = "[Photo]"; };
+        img.onerror = function () { bub.className = "b"; bub.textContent = "[Photo no longer available]"; };
         link.append(img); bub.append(link);
-      } else bub = el("div", "b", text(m) || "[no text]");
+      } else bub = el("div", "b", String(m.type_id) === "3" ? "[Photo no longer available]" : (text(m) || "[no text]"));
       w.append(bub, el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
       if (mine) {
         bub.title = "Tap for options";
