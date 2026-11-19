@@ -89,7 +89,7 @@
     var t = String(m.type_id);
     if (t === "2") return "[Call]"; if (t === "3") return "[Photo]"; if (t === "4") return "[Video]"; if (t === "7") return "[GIF]";
     if (t === "5") return "[Map pin]";
-    return decode(m.message);
+    return decode(m.message).replace(/<br\s*\/?>[ \t]*(\r?\n)?/gi, "\n");
   }
   function ready() { return window.__rmiHeaders && window.__rmiHeaders["rm-authentication"] && window.__rmiBase; }
   function api(path, params) {
@@ -393,7 +393,10 @@
       .catch(function (e) { err.textContent = "Not sent: " + e.message + ". Your text is still in the box."; })
       .finally(function () { S.sending = false; send.disabled = false; box.focus(); });
   };
-  box.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+  // Phones: return adds a new line and the Send button sends. Computers: Enter sends, Shift+Enter adds a line.
+  var touch = false; try { touch = window.matchMedia("(pointer: coarse)").matches; } catch (e) {}
+  box.placeholder = touch ? "Write a reply" : "Write a reply. Enter sends, Shift+Enter for a new line";
+  box.addEventListener("keydown", function (e) { if (!touch && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
 
   // ---------- phone alerts ----------
   // Runs only on the device where alerts were switched on (it stores a private ntfy topic).
