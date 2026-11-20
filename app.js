@@ -392,9 +392,13 @@
   };
 
   // ---------- sending ----------
+  // Text copied from Claude (and other Markdown apps) can carry hidden "\" before
+  // punctuation, e.g. "was\." — strip those so they never reach the other person.
+  function unescape(s) { return s.replace(/\\([\\`*_{}\[\]()#+\-.!>~|<"'])/g, "$1"); }
+  box.addEventListener("paste", function () { setTimeout(function () { box.value = unescape(box.value); }, 0); });
   form.onsubmit = function (e) {
     e.preventDefault();
-    var t = box.value.trim();
+    var t = unescape(box.value).trim();
     if (!t || !S.open || S.sending) return;
     S.sending = true; send.disabled = true; err.textContent = "";
     api("messages/send", { conversationID: String(S.open.conversation_id), message: t, type_id: "1", source: "1" })

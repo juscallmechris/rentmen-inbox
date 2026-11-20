@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.4.1
+- Removes hidden backslashes (like `was\.`) that come along when you paste text copied from Claude or other apps.
+
 ## 1.4.0 (Nov 19, 2026)
 - Unread conversations are bold; read ones are slightly dimmer.
 - "You:" reliably marks messages you sent last, from the moment the inbox opens.
