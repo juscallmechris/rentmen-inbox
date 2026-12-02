@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, loading: false, olderPage: 0, hasOlder: false, sending: false };
+  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
   var css = `
@@ -69,6 +69,18 @@
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
   #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
   #rmi .brand .sw{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
+  #rmi .c .fl{grid-column:1/-1;font-size:12px;color:var(--warn);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .head .fb{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
+  #rmi .head .fb.on{border-color:var(--warn);color:var(--warn)}
+  #rmi .head .fn{flex-basis:100%;color:var(--warn);font-size:12.5px}
+  #rmi .flagbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--rule);background:var(--panel)}
+  #rmi .flagbar input{flex:1 1 150px}
+  #rmi .flagbar .q{flex-basis:100%;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .flagbar button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:12.5px}
+  #rmi .flagbar button.go{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:600}
+  #rmi .m.flagged .b{outline:2px solid var(--warn);outline-offset:2px}
+  #rmi .m .act.fa{color:var(--accent)}
+  #rmi .m .b{cursor:pointer}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -128,6 +140,24 @@
   });
   function loc(n) { return S.locs[(n || "").toLowerCase()] || ""; }
 
+  // ---------- flags (saved on this device only) ----------
+  // A flag marks a conversation (and the message you tapped) to follow up on later,
+  // with the city you'll be in when you want to reply and an optional note.
+  var FKEY = "rmiFlags";
+  function loadFlags() { try { return JSON.parse(localStorage.getItem(FKEY) || "{}") || {}; } catch (e) { return {}; } }
+  function saveFlags() { try { localStorage.setItem(FKEY, JSON.stringify(S.flags)); } catch (e) {} }
+  S.flags = loadFlags();
+  window.addEventListener("storage", function (e) { if (e.key === FKEY) { S.flags = loadFlags(); renderCities(); renderList(); renderHead(); } });
+  function flagOf(c) { return c ? S.flags[String(c.conversation_id)] || null : null; }
+  // Flagged conversations, including ones older than the 30-day list.
+  function flaggedConvs() {
+    var by = {}; S.convs.forEach(function (c) { by[String(c.conversation_id)] = c; });
+    return Object.keys(S.flags).map(function (id) {
+      var f = S.flags[id];
+      return by[id] || { conversation_id: f.cid, user: { username: f.name, user_id: f.uid }, time: Math.floor((f.mtime || f.at) / 1000), last_message: null, total_unread: 0 };
+    }).sort(function (a, b) { return ts(b.time) - ts(a.time); });
+  }
+
   // ---------- UI shell ----------
   var root = el("div"); root.id = "rmi";
   var side = el("aside", "side"), main = el("section", "main");
@@ -140,11 +170,14 @@
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
   var needs = el("button", "tog", "Needs reply"); needs.type = "button"; needs.setAttribute("aria-pressed", "false");
   needs.title = "Conversations where they messaged last";
-  row1.append(q, unread, needs);
+  var flagged = el("button", "tog", "🚩 Flagged"); flagged.type = "button"; flagged.setAttribute("aria-pressed", "false");
+  flagged.title = "Conversations you flagged to follow up on";
+  row1.append(q, unread, needs, flagged);
   var city = el("select"); city.setAttribute("aria-label", "City");
   top.append(brand, row1, city);
   var list = el("div", "list");
   side.append(top, list);
+  var flagbar = el("div", "flagbar"); flagbar.hidden = true;
   var head = el("div", "head"), thread = el("div", "thread"), err = el("div", "err");
   var form = el("form"), box = el("textarea"), send = el("button", null, "Send");
   box.rows = 2; box.placeholder = "Write a reply. Enter sends, Shift+Enter for a new line"; box.setAttribute("aria-label", "Reply");
@@ -154,7 +187,7 @@
   att.onclick = function () { if (S.open && !S.sending) file.click(); };
   form.append(att, box, send, file);
   var up = el("div", "up"); up.hidden = true;
-  main.append(head, thread, err, up, form);
+  main.append(head, flagbar, thread, err, up, form);
   root.append(side, main);
   var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
   toSite.onclick = function () { root.hidden = true; sw.hidden = false; };
@@ -167,6 +200,7 @@
   city.onchange = function () { S.city = city.value; renderList(); };
   unread.onclick = function () { S.unreadOnly = !S.unreadOnly; unread.setAttribute("aria-pressed", S.unreadOnly); renderList(); };
   needs.onclick = function () { S.replyOnly = !S.replyOnly; needs.setAttribute("aria-pressed", S.replyOnly); renderList(); };
+  flagged.onclick = function () { S.flagOnly = !S.flagOnly; flagged.setAttribute("aria-pressed", S.flagOnly); renderCities(); renderList(); };
 
   // ---------- conversation list ----------
   // full = walk back through every page with activity in the last 30 days (on start);
@@ -203,23 +237,29 @@
 
   function renderCities() {
     var counts = {};
-    S.convs.forEach(function (c) { var l = loc(c.user.username); if (l) counts[l] = (counts[l] || 0) + 1; });
+    (S.flagOnly ? flaggedConvs() : S.convs).forEach(function (c) {
+      var f = flagOf(c), here = {};
+      [loc(c.user.username), f && f.city].forEach(function (l) { if (l && !here[l]) { here[l] = 1; counts[l] = (counts[l] || 0) + 1; } });
+    });
     var cur = city.value; city.textContent = "";
     var o = el("option", null, "All cities"); o.value = ""; city.append(o);
     Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (l) { var x = el("option", null, l + " (" + counts[l] + ")"); x.value = l; city.append(x); });
     city.value = cur;
+    if (city.value !== cur) S.city = city.value;
+    var nf = Object.keys(S.flags).length;
+    flagged.textContent = "🚩 Flagged" + (nf ? " (" + nf + ")" : "");
   }
 
   // They sent the last message when its author is the other person in the conversation.
   function theirsLast(c) { var lm = c.last_message; return !!(lm && c.user && String(lm.user_id) === String(c.user.user_id)); }
   function renderList() {
     list.textContent = "";
-    var shown = S.convs.filter(function (c) {
-      var n = c.user.username, l = loc(n);
+    var shown = (S.flagOnly ? flaggedConvs() : S.convs).filter(function (c) {
+      var n = c.user.username, l = loc(n), f = flagOf(c);
       if (S.unreadOnly && !(+c.total_unread > 0)) return false;
       if (S.replyOnly && !theirsLast(c)) return false;
-      if (S.city && l !== S.city) return false;
-      if (S.filter && n.toLowerCase().indexOf(S.filter) < 0 && l.toLowerCase().indexOf(S.filter) < 0) return false;
+      if (S.city && l !== S.city && !(f && f.city === S.city)) return false;
+      if (S.filter && [n, l, f ? f.city : "", f ? f.note : ""].join("\n").toLowerCase().indexOf(S.filter) < 0) return false;
       return true;
     });
     shown.forEach(function (c) {
@@ -231,10 +271,13 @@
       var nm = el("span", "n", c.user.username);
       if (theirs) nm.append(el("span", "rt", "Reply"));
       b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), el("span", "p", who + (text(lm) || "")));
+      var f = flagOf(c);
+      if (f) b.append(el("span", "fl", "🚩 " + ([f.city, f.note].filter(Boolean).join(" · ") || "Flagged")));
       b.onclick = function () { openConv(c); };
       list.append(b);
     });
-    if (!shown.length && S.convs.length) list.append(el("div", "empty", "No conversations match."));
+    if (!shown.length && S.flagOnly && !Object.keys(S.flags).length) list.append(el("div", "empty", "Nothing flagged yet. Open a conversation, tap a message, and choose Flag for later."));
+    else if (!shown.length && (S.convs.length || S.flagOnly)) list.append(el("div", "empty", "No conversations match."));
   }
 
   // ---------- thread ----------
@@ -244,8 +287,46 @@
     var n = S.open.user.username;
     var back = el("button", "back", "← Inbox"); back.type = "button"; back.onclick = function () { root.classList.remove("reading"); };
     var a = el("a", null, "Profile"); a.href = "https://rent.men/" + encodeURIComponent(n); a.target = "_blank"; a.rel = "noopener";
-    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a);
+    var f = flagOf(S.open);
+    var fb = el("button", "fb" + (f ? " on" : ""), f ? "🚩 Flagged" : "🚩 Flag"); fb.type = "button";
+    fb.title = f ? "Edit or clear this flag" : "Flag this conversation to follow up later";
+    fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
+    head.append(back, el("h2", null, n), el("span", "sub", loc(n) || "No location listed"), a, fb);
+    if (f) head.append(el("span", "fn", "Follow up" + (f.city ? " in " + f.city : "") + (f.note ? " · " + f.note : "") + " · flagged " + ago(f.at)));
   }
+
+  // The flag editor under the header. m = the message you tapped (or null from the header button).
+  function showFlagBar(m) {
+    var c = S.open; if (!c) return;
+    var id = String(c.conversation_id), f = S.flags[id];
+    var snippet = m ? (String(m.type_id) === "3" ? "[Photo]" : text(m)) : (f ? f.msg : "");
+    flagbar.textContent = ""; flagbar.hidden = false;
+    if (snippet) flagbar.append(el("div", "q", "“" + snippet.replace(/\s+/g, " ").slice(0, 160) + "”"));
+    var ci = el("input"); ci.placeholder = "City to follow up in"; ci.setAttribute("aria-label", "City to follow up in");
+    ci.value = f ? f.city : loc(c.user.username);
+    var no = el("input"); no.placeholder = "Note (optional)"; no.setAttribute("aria-label", "Note"); no.value = f ? f.note : "";
+    var sv = el("button", "go", f ? "Save" : "Flag for later"); sv.type = "button";
+    var cx = el("button", null, "Cancel"); cx.type = "button";
+    sv.onclick = function () {
+      S.flags[id] = {
+        cid: c.conversation_id, name: c.user.username, uid: c.user.user_id,
+        city: ci.value.trim(), note: no.value.trim(),
+        mid: m ? m.message_id : (f ? f.mid : null), msg: (snippet || "").slice(0, 300),
+        mtime: m ? ts(m.time) : (f ? f.mtime : ts(c.time)), at: f && !m ? f.at : Date.now()
+      };
+      saveFlags(); flagbar.hidden = true; refreshFlags();
+    };
+    cx.onclick = function () { flagbar.hidden = true; };
+    flagbar.append(ci, no, sv);
+    if (f) {
+      var rm = el("button", null, "Done · remove flag"); rm.type = "button";
+      rm.onclick = function () { delete S.flags[id]; saveFlags(); flagbar.hidden = true; refreshFlags(); };
+      flagbar.append(rm);
+    }
+    flagbar.append(cx);
+    var inp = ci.value ? no : ci; if (!touch) inp.focus();
+  }
+  function refreshFlags() { renderHead(); renderCities(); renderList(); if (S.open) renderThread(false); }
 
   function same(c) { return !!S.open && S.open.conversation_id === c.conversation_id; }
   function fetchPage(c, p) {
@@ -253,7 +334,7 @@
   }
 
   function openConv(c) {
-    S.open = c; S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = "";
+    S.open = c; S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true;
     root.classList.add("reading"); renderHead(); renderList();
     thread.textContent = ""; thread.append(el("div", "empty", "Loading…"));
     form.hidden = false; box.focus();
@@ -301,7 +382,8 @@
       var d = new Date(ts(m.time)), day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
       if (day !== lastDay) { thread.append(el("div", "day", day)); lastDay = day; }
       var mine = S.me != null && String(m.user_id) === String(S.me);
-      var w = el("div", "m" + (mine ? " me" : ""));
+      var fl = flagOf(S.open), isFlag = !!(fl && fl.mid != null && String(fl.mid) === String(m.message_id));
+      var w = el("div", "m" + (mine ? " me" : "") + (isFlag ? " flagged" : ""));
       var bub;
       var pj = String(m.type_id) === "3" ? (function () { try { return JSON.parse(m.message); } catch (e) { return null; } })() : null;
       if (pj && pj.folder_id != null && pj.name) {
@@ -313,15 +395,19 @@
         link.append(img); bub.append(link);
       } else bub = el("div", "b", String(m.type_id) === "3" ? "[Photo no longer available]" : (text(m) || "[no text]"));
       w.append(bub, el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
-      if (mine) {
-        bub.title = "Tap for options";
-        bub.onclick = function () {
-          var ex = w.querySelector(".act"); if (ex) { ex.remove(); return; }
+      bub.title = "Tap for options";
+      bub.onclick = function (e) {
+        if (e.target.closest && e.target.closest("a")) return;
+        var ex = w.querySelectorAll(".act"); if (ex.length) { ex.forEach(function (x) { x.remove(); }); return; }
+        var fa = el("button", "act fa", isFlag ? "🚩 Edit flag" : "🚩 Flag for later"); fa.type = "button";
+        fa.onclick = function () { fa.remove(); w.querySelectorAll(".act").forEach(function (x) { x.remove(); }); showFlagBar(m); };
+        w.append(fa);
+        if (mine) {
           var u = el("button", "act", "Unsend"); u.type = "button";
           u.onclick = function () { unsend(m, u); };
           w.append(u);
-        };
-      }
+        }
+      };
       thread.append(w);
     });
     if (!msgs.length) thread.append(el("div", "empty", "No messages yet."));

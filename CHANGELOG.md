@@ -5,6 +5,12 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.5.0 (Dec 2, 2026)
+- **Flag for later:** tap any message (or 🚩 Flag in a conversation's header) to flag it, with the city you'll follow up in and an optional note.
+- **🚩 Flagged** filter lists every flagged conversation, even ones older than 30 days. Combine it with the city picker to see who to answer when you arrive somewhere.
+- Flagged rows show the city and note; the flagged message is outlined in the conversation. "Done · remove flag" clears it.
+- Flags are saved on each device separately.
+
 ## 1.4.1
 - Removes hidden backslashes (like `was\.`) that come along when you paste text copied from Claude or other apps.
 
