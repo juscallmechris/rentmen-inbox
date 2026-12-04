@@ -5,6 +5,11 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.5.1 (Dec 4, 2026)
+- **★ Premium** badge next to people whose Rentmen data marks them as premium members, in the list and the conversation header.
+- "Copy info" in the conversation header copies that person's account details (no messages), for checking what Rentmen reports.
+- Search box gets its own row on computers too, so the filter buttons fit.
+
 ## 1.5.0 (Dec 2, 2026)
 - **Flag for later:** tap any message (or 🚩 Flag in a conversation's header) to flag it, with the city you'll follow up in and an optional note.
 - **🚩 Flagged** filter lists every flagged conversation, even ones older than 30 days. Combine it with the city picker to see who to answer when you arrive somewhere.
