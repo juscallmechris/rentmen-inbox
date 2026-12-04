@@ -84,6 +84,10 @@
   #rmi .m .act.fa{color:var(--accent)}
   #rmi .m .b{cursor:pointer}
   #rmi .pm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#e0392b;color:#fff;font-size:10.5px;font-weight:700;vertical-align:2px}
+  #rmi .nw{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;border:1px solid var(--warn);color:var(--warn);font-size:10.5px;font-weight:600;vertical-align:2px}
+  #rmi .c .cs{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
+  #rmi .head{row-gap:3px}
+  #rmi .head .sg{flex-basis:100%;color:var(--muted);font-size:12.5px}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -156,6 +160,111 @@
     var base = Math.min.apply(null, vals);
     return n > base;
   }
+  // ---------- seriousness signals (saved on this device) ----------
+  function lsJ(k) { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } }
+  function lsW(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var DAY = 86400000;
+  function dayStart(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function shortDate(ms) { return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); }
+
+  // Online history. Rentmen only says when someone was last online, so every time the inbox
+  // refreshes we note the day they were last online. Over time that shows how often they're on.
+  var OKEY = "rmiOnline", ONL = lsJ(OKEY);
+  function noteOnline(cs) {
+    var now = Date.now(), changed = false;
+    cs.forEach(function (c) {
+      var u = c && c.user; if (!u || u.user_id == null) return;
+      var id = String(u.user_id), rec = ONL[id];
+      if (!rec) { rec = ONL[id] = { since: now, days: {} }; changed = true; }
+      var t = +u.is_online === 1 ? now : ts(u.online);
+      if (t && t > now - 60 * DAY) { var k = String(dayStart(t)); if (!rec.days[k]) { rec.days[k] = 1; changed = true; } }
+      Object.keys(rec.days).forEach(function (k) { if (+k < now - 60 * DAY) { delete rec.days[k]; changed = true; } });
+    });
+    if (changed) lsW(OKEY, ONL);
+  }
+  function onlineText(u) {
+    var parts = [], now = Date.now();
+    var last = +u.is_online === 1 ? now : ts(u.online);
+    if (last) { var la = ago(last); parts.push(+u.is_online === 1 ? "Online now" : la === "now" ? "Online just now" : "Last online " + la + (now - last < 7 * DAY ? " ago" : "")); }
+    var rec = ONL[String(u.user_id)];
+    if (rec) {
+      var tracked = Math.min(30, Math.floor((now - rec.since) / DAY) + 1);
+      if (tracked < 7) parts.push("online history from " + shortDate(rec.since));
+      else {
+        var from = dayStart(now) - (tracked - 1) * DAY;
+        var n = Object.keys(rec.days).filter(function (k) { return +k >= from; }).length;
+        parts.push("online " + n + " of the last " + tracked + " days");
+      }
+    }
+    return parts.join(", ");
+  }
+
+  // Account age. Rentmen numbers accounts in the order they're made, and photo addresses
+  // carry the time the photo was uploaded. So an account was made no later than the earliest
+  // photo uploaded by anyone with the same or a higher account number.
+  var JKEY = "rmiJoin", JOIN = lsJ(JKEY), joinMemo = null;
+  function photoTime(u) {
+    var m = /\/(\d+)_(\d{9,10})_/.exec(String(u && u.photo || ""));
+    return m && m[1] === String(u.user_id) ? +m[2] * 1000 : 0;
+  }
+  function noteJoin(cs) {
+    var changed = false;
+    cs.forEach(function (c) {
+      var t = photoTime(c && c.user); if (!t) return;
+      var id = String(c.user.user_id);
+      if (!JOIN[id] || t < JOIN[id]) { JOIN[id] = t; changed = true; }
+    });
+    if (changed) { lsW(JKEY, JOIN); joinMemo = null; }
+  }
+  function joinedBy(u) {
+    if (!u || u.user_id == null) return 0;
+    if (!joinMemo) {
+      // Sorted newest account first, with a running minimum of photo times.
+      var ids = Object.keys(JOIN).map(Number).sort(function (a, b) { return b - a; }), min = Infinity;
+      joinMemo = ids.map(function (id) { min = Math.min(min, JOIN[id]); return [id, min]; });
+    }
+    if (joinMemo.length < 20) return 0;  // not enough people to compare yet
+    var uid = +u.user_id, best = 0;
+    for (var i = 0; i < joinMemo.length && joinMemo[i][0] >= uid; i++) best = joinMemo[i][1];
+    return best;
+  }
+  function isNew(u) { var j = joinedBy(u); return !!j && Date.now() - j < 30 * DAY; }
+
+  // Chat length: how long you've been talking, and how many messages each side has sent.
+  var CKEY = "rmiChats", CH = lsJ(CKEY);
+  function chatOf(c) { return c ? CH[String(c.conversation_id)] || null : null; }
+  function countChat(c) {
+    var id = String(c.conversation_id), prev = CH[id], them = String(c.user.user_id);
+    function tally(list, base) {
+      var seen = {}, out = base ? { first: base.first, total: base.total, theirs: base.theirs, lastT: base.lastT, full: true } : { first: 0, total: 0, theirs: 0, lastT: 0, full: false };
+      list.forEach(function (m) {
+        if (seen[m.message_id]) return; seen[m.message_id] = 1;
+        var t = ts(m.time); if (base && t <= base.lastT) return;
+        out.total++; if (String(m.user_id) === them) out.theirs++;
+        if (!out.first || t < out.first) out.first = t;
+        if (t > out.lastT) out.lastT = t;
+      });
+      return out;
+    }
+    function save(st) { st.at = Date.now(); CH[id] = st; lsW(CKEY, CH); if (same(c)) renderHead(); renderList(); }
+    // Already counted the whole chat before: just add what's new.
+    if (prev && prev.full) { save(tally(S.msgs, prev)); return; }
+    var msgs = S.msgs.slice(), more = S.hasOlder, p = S.olderPage;
+    (function step() {
+      if (!more || p >= 80) { var st = tally(msgs, null); st.full = !more; save(st); return; }
+      p++;
+      sleep(400).then(function () { return fetchPage(c, p); }).then(function (r) {
+        msgs = (r.messages || []).concat(msgs); more = !!(r.pagination && r.pagination.next); step();
+      }).catch(function () {});
+    })();
+  }
+  function chatText(st) {
+    if (!st || !st.total) return "";
+    var weeks = Math.max(0, Math.round((Date.now() - st.first) / (7 * DAY)));
+    var span = weeks < 1 ? "this week" : weeks < 9 ? weeks + " wk" + (weeks > 1 ? "s" : "") : Math.round(weeks / 4.35) + " months";
+    return "Chatting since " + (st.full ? "" : "at least ") + shortDate(st.first) + " (" + span + "): " + st.total + " messages, " + st.theirs + " from them, " + (st.total - st.theirs) + " from you";
+  }
+
   function pmBadge() { var b = el("span", "pm", "Premium"); b.title = "Premium member (from their profile)"; return b; }
 
   // ---------- flags (saved on this device only) ----------
@@ -240,6 +349,7 @@
     function page(p) {
       return api("conversations/get", { page: String(p), searchKeyword: "", filters: "" }).then(function (r) {
         var cs = r.conversations || [], fresh = 0;
+        noteOnline(cs); noteJoin(cs);
         cs.forEach(function (c) { if (ts(c.time) >= cutoff) { byId[c.conversation_id] = c; fresh++; } });
         if (full) publish();
         var more = r.pagination && r.pagination.next;
@@ -288,8 +398,11 @@
       var who = lm.user_id != null && !theirs ? "You: " : "";
       var nm = el("span", "n", c.user.username);
       if (premium(c.user)) nm.append(pmBadge());
+      if (isNew(c.user)) { var nw = el("span", "nw", "New acct"); nw.title = "Account looks less than a month old"; nm.append(nw); }
       if (theirs) nm.append(el("span", "rt", "Reply"));
-      b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), el("span", "p", who + (text(lm) || "")));
+      var stc = chatOf(c), cs = el("span", "cs", stc && stc.total ? stc.total + " msgs" : "");
+      if (stc && stc.total) cs.title = chatText(stc);
+      b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), cs, el("span", "p", who + (text(lm) || "")));
       var f = flagOf(c);
       if (f) b.append(el("span", "fl", "🚩 " + ([f.city, f.note].filter(Boolean).join(" · ") || "Flagged")));
       b.onclick = function () { openConv(c); };
@@ -311,7 +424,13 @@
     fb.title = f ? "Edit or clear this flag" : "Flag this conversation to follow up later";
     fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
     var h2 = el("h2", null, n); if (premium(S.open.user)) h2.append(pmBadge());
+    if (isNew(S.open.user)) h2.append(el("span", "nw", "New acct"));
     head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), a, fb);
+    var sig = [], j = joinedBy(S.open.user), ot = onlineText(S.open.user), ct = chatText(chatOf(S.open));
+    if (ot) sig.push(ot.charAt(0).toUpperCase() + ot.slice(1));
+    if (j) sig.push((isNew(S.open.user) ? "New account: made in the last " + Math.max(1, Math.ceil((Date.now() - j) / DAY)) + " days" : "Account made by " + shortDate(j)) + " (estimate)");
+    if (ct) sig.push(ct);
+    sig.forEach(function (t) { head.append(el("span", "sg", t)); });
     if (f) head.append(el("span", "fn", "Follow up" + (f.city ? " in " + f.city : "") + (f.note ? " · " + f.note : "") + " · flagged " + ago(f.at)));
   }
 
@@ -374,6 +493,7 @@
     more(1).then(function () {
       if (!same(c)) return;
       renderThread(true);
+      countChat(c);
       if (+c.total_unread > 0) {
         api("removeUnreadMessages", { conversationID: String(c.conversation_id) }).catch(function () {});
         c.total_unread = 0; renderList();
@@ -552,6 +672,7 @@
       api("conversations/get", { page: "1", searchKeyword: "", filters: "" }).then(function (r) {
         var cs = (r && r.conversations) || [];
         if (!r || !Array.isArray(r.conversations)) throw new Error("no data");
+        noteOnline(cs); noteJoin(cs);
         fails = 0; pausedSent = false;
         var fresh = [];
         cs.forEach(function (c) {

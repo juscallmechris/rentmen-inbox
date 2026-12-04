@@ -5,6 +5,13 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.6.0 (Dec 4, 2026)
+Signals for telling serious clients from time-wasters, shown in the conversation header:
+- **Online history:** when they were last online, and once a week of history builds up, how many of the last days they were on. The inbox records this itself each time it refreshes (Rentmen only reports the last time).
+- **New account:** a "New acct" tag for accounts that look less than a month old, and an estimated "account made by" date. Estimated from account numbers and photo upload times across your contacts.
+- **Chat length:** how long you've been chatting, total messages, and how many from each side. Counted the first time you open a conversation; the list shows the message count after that.
+- All of this is saved on each device separately.
+
 ## 1.5.2 (Dec 4, 2026)
 - **Premium** badge now comes from the PREMIUM tag on each person's profile page (the chat data doesn't include it). Profiles are rechecked weekly, one per second in the background.
 - Removed "Copy info".

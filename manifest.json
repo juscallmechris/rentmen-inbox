@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rentmen Inbox",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "A cleaner, faster inbox for your Rentmen messages: last 30 days, each person's city, and quick replies.",
   "permissions": ["storage"],
   "host_permissions": ["https://rent.men/*"],
