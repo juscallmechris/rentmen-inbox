@@ -88,6 +88,12 @@
   #rmi .c .cs{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
   #rmi .head{row-gap:3px}
   #rmi .head .sg{flex-basis:100%;color:var(--muted);font-size:12.5px}
+  #rmi .hist{max-height:55vh;overflow-y:auto}
+  #rmi .hist select{flex:1 1 130px}
+  #rmi .hist .prev{flex-basis:100%;display:flex;gap:8px;overflow-x:auto;padding-top:4px}
+  #rmi .hist .prev img{height:220px;border:1px solid var(--rule);border-radius:6px;cursor:zoom-in}
+  #rmi .hist .prev img.big{height:auto;width:100%;max-width:540px;cursor:zoom-out}
+  #rmi .hist .prev:has(img.big){flex-wrap:wrap}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -305,6 +311,7 @@
   var list = el("div", "list");
   side.append(top, list);
   var flagbar = el("div", "flagbar"); flagbar.hidden = true;
+  var histbar = el("div", "flagbar hist"); histbar.hidden = true;
   var head = el("div", "head"), thread = el("div", "thread"), err = el("div", "err");
   var form = el("form"), box = el("textarea"), send = el("button", null, "Send");
   box.rows = 2; box.placeholder = "Write a reply. Enter sends, Shift+Enter for a new line"; box.setAttribute("aria-label", "Reply");
@@ -314,7 +321,7 @@
   att.onclick = function () { if (S.open && !S.sending) file.click(); };
   form.append(att, box, send, file);
   var up = el("div", "up"); up.hidden = true;
-  main.append(head, flagbar, thread, err, up, form);
+  main.append(head, flagbar, histbar, thread, err, up, form);
   root.append(side, main);
   var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
   toSite.onclick = function () { root.hidden = true; sw.hidden = false; };
@@ -425,7 +432,9 @@
     fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
     var h2 = el("h2", null, n); if (premium(S.open.user)) h2.append(pmBadge());
     if (isNew(S.open.user)) h2.append(el("span", "nw", "New acct"));
-    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), a, fb);
+    var hb = el("button", "fb", "📜 History"); hb.type = "button"; hb.title = "Send them your old chat history as images";
+    hb.onclick = function () { if (histbar.hidden) showHistory(); else histbar.hidden = true; };
+    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), a, fb, hb);
     var sig = [], j = joinedBy(S.open.user), ot = onlineText(S.open.user), ct = chatText(chatOf(S.open));
     if (ot) sig.push(ot.charAt(0).toUpperCase() + ot.slice(1));
     if (j) sig.push((isNew(S.open.user) ? "New account: made in the last " + Math.max(1, Math.ceil((Date.now() - j) / DAY)) + " days" : "Account made by " + shortDate(j)) + " (estimate)");
@@ -439,7 +448,7 @@
     var c = S.open; if (!c) return;
     var id = String(c.conversation_id), f = S.flags[id];
     var snippet = m ? (String(m.type_id) === "3" ? "[Photo]" : text(m)) : (f ? f.msg : "");
-    flagbar.textContent = ""; flagbar.hidden = false;
+    flagbar.textContent = ""; flagbar.hidden = false; histbar.hidden = true;
     if (snippet) flagbar.append(el("div", "q", "“" + snippet.replace(/\s+/g, " ").slice(0, 160) + "”"));
     var ci = el("input"); ci.placeholder = "City to follow up in"; ci.setAttribute("aria-label", "City to follow up in");
     ci.value = f ? f.city : loc(c.user.username);
@@ -473,7 +482,7 @@
   }
 
   function openConv(c) {
-    S.open = c; S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true;
+    S.open = c; S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true; histbar.hidden = true;
     root.classList.add("reading"); renderHead(); renderList();
     thread.textContent = ""; thread.append(el("div", "empty", "Loading…"));
     form.hidden = false; box.focus();
@@ -596,26 +605,164 @@
       img.src = url;
     });
   }
-  file.onchange = function () {
-    var f = file.files && file.files[0]; file.value = "";
-    if (!f || !S.open || S.sending) return;
-    var c = S.open;
-    S.sending = true; send.disabled = true; att.disabled = true; err.textContent = ""; up.hidden = false; up.textContent = "Uploading photo…";
-    shrink(f).then(function (ff) {
+  // Upload one image and send it into conversation c. label is shown while it works.
+  function sendPhoto(c, f, label) {
+    up.hidden = false; up.textContent = "Uploading " + label + "…";
+    return shrink(f).then(function (ff) {
       var fd = new FormData(); fd.append("imageFile", ff, /\.(jpe?g|png)$/i.test(ff.name) ? ff.name : "photo.jpg");
       return fetch(window.__rmiBase.replace(/chat\/$/, "") + "chat/photos/upload", { method: "POST", headers: { "rm-authentication": window.__rmiHeaders["rm-authentication"] }, body: fd })
         .then(function (r) { if (!r.ok) throw new Error("upload failed (" + r.status + ")"); return r.json(); });
     }).then(function (r) {
       if (!r || +r.success !== 1 || !r.photo_id) throw new Error((r && (r.message || r.code)) ? String(r.message || r.code) : "Rentmen didn't accept the photo");
-      up.textContent = "Sending photo…";
+      up.textContent = "Sending " + label + "…";
       return api("photos/send", { conversationID: String(c.conversation_id), source: "1", photoID: String(r.photo_id) });
     }).then(function (r) {
       if (r && r.success === 0) throw new Error(String(r.message || "Rentmen didn't send it"));
       notify("photo", r && r.tokens);
-      return refreshOpen().then(function () { return loadList(false); });
-    }).catch(function (e) { err.textContent = "Photo not sent: " + e.message + "."; })
+    });
+  }
+  file.onchange = function () {
+    var f = file.files && file.files[0]; file.value = "";
+    if (!f || !S.open || S.sending) return;
+    var c = S.open;
+    S.sending = true; send.disabled = true; att.disabled = true; err.textContent = "";
+    sendPhoto(c, f, "photo").then(function () { return refreshOpen().then(function () { return loadList(false); }); })
+      .catch(function (e) { err.textContent = "Photo not sent: " + e.message + "."; })
       .finally(function () { S.sending = false; send.disabled = false; att.disabled = false; up.hidden = true; });
   };
+
+  // ---------- send chat history as images ----------
+  // When Rentmen wipes the other person's copy of the chat (it does when you change your password),
+  // this draws the whole conversation into readable images and, after you preview them, sends them as photos.
+  function allMessages(c) {
+    var msgs = S.msgs.slice(), more = S.hasOlder, p = S.olderPage;
+    return (function step() {
+      if (!more || p >= 150) return Promise.resolve(msgs);
+      p++; up.hidden = false; up.textContent = "Loading older messages (page " + p + ")…";
+      return sleep(350).then(function () { return fetchPage(c, p); }).then(function (r) {
+        msgs = (r.messages || []).concat(msgs); more = !!(r.pagination && r.pagination.next); return step();
+      });
+    })().then(function (m) {
+      up.hidden = true;
+      var seen = {};
+      return m.filter(function (x) { if (seen[x.message_id]) return false; seen[x.message_id] = 1; return true; })
+        .sort(function (a, b) { return ts(a.time) - ts(b.time); });
+    });
+  }
+  function drawHistory(msgs, name) {
+    var W = 1080, PAD = 48, BW = 760, FS = 32, LH = 42, MAXH = 2400, pages = [];
+    var font = '"Segoe UI",system-ui,-apple-system,sans-serif';
+    var meas = document.createElement("canvas").getContext("2d"); meas.font = FS + "px " + font;
+    function wrap(t) {
+      var out = [];
+      String(t).split("\n").forEach(function (para) {
+        var line = "";
+        para.split(/(\s+)/).forEach(function (w) {
+          var test = line + w;
+          if (meas.measureText(test).width > BW - 40 && line.trim()) { out.push(line.trim()); line = w.trimStart(); }
+          else line = test;
+          while (meas.measureText(line).width > BW - 40) { var k = line.length - 1; while (k > 1 && meas.measureText(line.slice(0, k)).width > BW - 40) k--; out.push(line.slice(0, k)); line = line.slice(k); }
+        });
+        out.push(line.trim());
+      });
+      return out;
+    }
+    // Lay out blocks first, then split them into pages.
+    var blocks = [], lastDay = "";
+    msgs.forEach(function (m) {
+      var d = new Date(ts(m.time)), day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      if (day !== lastDay) { blocks.push({ day: day, h: 70 }); lastDay = day; }
+      var mine = S.me != null && String(m.user_id) === String(S.me);
+      var t = String(m.type_id) === "3" ? "[Photo]" : (text(m) || "");
+      var lines = wrap(t);
+      blocks.push({ mine: mine, lines: lines, time: d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }), h: lines.length * LH + 28 + 40 });
+    });
+    var first = msgs.length ? ts(msgs[0].time) : Date.now(), last = msgs.length ? ts(msgs[msgs.length - 1].time) : Date.now();
+    var range = shortDate(first) + (dayStart(first) === dayStart(last) ? "" : " – " + shortDate(last));
+    var cur = [], y = 190;
+    blocks.forEach(function (b) { if (y + b.h > MAXH && cur.length) { pages.push(cur); cur = []; y = 120; } cur.push(b); y += b.h; });
+    if (cur.length) pages.push(cur);
+    return pages.map(function (pg, i) {
+      var h = (i === 0 ? 190 : 120) + pg.reduce(function (a, b) { return a + b.h; }, 0) + 60;
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = h;
+      var g = cv.getContext("2d");
+      g.fillStyle = "#f3f5f5"; g.fillRect(0, 0, W, h);
+      g.textBaseline = "top";
+      var yy = 40;
+      g.fillStyle = "#132022"; g.font = "600 38px " + font;
+      g.fillText(i === 0 ? "Our chat history" : "Our chat history (continued)", PAD, yy);
+      g.font = "26px " + font; g.fillStyle = "#5d6b6d";
+      g.fillText("Page " + (i + 1) + " of " + pages.length + " · " + range, W - PAD - g.measureText("Page " + (i + 1) + " of " + pages.length + " · " + range).width, yy + 10);
+      yy += 64;
+      if (i === 0) { g.fillText("Gray on the left: your messages (" + name + ").  Teal on the right: mine.", PAD, yy); yy += 70; }
+      else yy += 0;
+      pg.forEach(function (b) {
+        if (b.day) { g.font = "24px " + font; g.fillStyle = "#5d6b6d"; var tw = g.measureText(b.day).width; g.fillText(b.day, (W - tw) / 2, yy + 22); yy += b.h; return; }
+        g.font = FS + "px " + font;
+        var bw = Math.min(BW, Math.max.apply(null, b.lines.map(function (l) { return g.measureText(l).width; })) + 40);
+        var bh = b.lines.length * LH + 28, x = b.mine ? W - PAD - bw : PAD;
+        g.fillStyle = b.mine ? "#0f6b6b" : "#e1e7e7";
+        g.beginPath(); if (g.roundRect) g.roundRect(x, yy, bw, bh, 24); else g.rect(x, yy, bw, bh); g.fill();
+        g.fillStyle = b.mine ? "#ffffff" : "#132022";
+        b.lines.forEach(function (l, k) { g.fillText(l, x + 20, yy + 14 + k * LH); });
+        g.font = "22px " + font; g.fillStyle = "#5d6b6d";
+        var tw2 = g.measureText(b.time).width; g.fillText(b.time, b.mine ? W - PAD - tw2 - 8 : PAD + 8, yy + bh + 6);
+        yy += b.h;
+      });
+      return cv;
+    });
+  }
+  function showHistory() {
+    var c = S.open; if (!c || S.sending) return;
+    histbar.textContent = ""; histbar.hidden = false; flagbar.hidden = true;
+    histbar.append(el("div", "q", "Loading the whole conversation…"));
+    allMessages(c).then(function (msgs) {
+      if (!same(c)) return;
+      histbar.textContent = "";
+      if (!msgs.length) { histbar.append(el("div", "q", "No messages to send.")); return; }
+      // Choose where the history starts (default: everything before today).
+      var days = []; msgs.forEach(function (m) { var k = dayStart(ts(m.time)); if (days[days.length - 1] !== k) days.push(k); });
+      var from = el("select"); from.setAttribute("aria-label", "Start from");
+      days.forEach(function (k) { var o = el("option", null, "From " + shortDate(k)); o.value = k; from.append(o); });
+      var to = el("select"); to.setAttribute("aria-label", "Up to");
+      days.slice().reverse().forEach(function (k) { var o = el("option", null, "to " + shortDate(k)); o.value = k; to.append(o); });
+      if (days.length > 1) to.selectedIndex = 1;
+      var info = el("div", "q"), prev = el("div", "prev"), go = el("button", "go", "Send"), cx = el("button", null, "Cancel");
+      go.type = "button"; cx.type = "button";
+      var pages = [];
+      function build() {
+        var a = +from.value, b = +to.value + DAY;
+        var pick = msgs.filter(function (m) { var t = ts(m.time); return t >= a && t < b; });
+        pages = pick.length ? drawHistory(pick, c.user.username) : [];
+        info.textContent = pick.length + " messages → " + pages.length + " image" + (pages.length === 1 ? "" : "s") + ". Check them below, then send.";
+        prev.textContent = "";
+        pages.forEach(function (cv) { var im = el("img"); im.src = cv.toDataURL("image/jpeg", 0.6); im.alt = "History page"; im.onclick = function () { im.classList.toggle("big"); }; prev.append(im); });
+        go.textContent = pages.length ? "Send " + pages.length + " image" + (pages.length === 1 ? "" : "s") : "Send";
+        go.disabled = !pages.length;
+      }
+      from.onchange = build; to.onchange = build;
+      go.onclick = function () {
+        if (!pages.length || S.sending || !same(c)) return;
+        if (!window.confirm("Send " + pages.length + " image" + (pages.length === 1 ? "" : "s") + " of your chat history to " + c.user.username + "?")) return;
+        S.sending = true; send.disabled = true; att.disabled = true; go.disabled = true; err.textContent = "";
+        var list = pages.slice();
+        list.reduce(function (pr, cv, i) {
+          return pr.then(function () {
+            return new Promise(function (res, rej) { cv.toBlob(function (bl) { bl ? res(new File([bl], "history-" + (i + 1) + ".jpg", { type: "image/jpeg" })) : rej(new Error("couldn't make the image")); }, "image/jpeg", 0.9); })
+              .then(function (f) { return sendPhoto(c, f, "history image " + (i + 1) + " of " + list.length); })
+              .then(function () { return sleep(800); });
+          });
+        }, Promise.resolve()).then(function () {
+          histbar.hidden = true;
+          return refreshOpen().then(function () { return loadList(false); });
+        }).catch(function (e) { err.textContent = "History not fully sent: " + e.message + ". Check the conversation to see which images went through."; go.disabled = false; })
+          .finally(function () { S.sending = false; send.disabled = false; att.disabled = false; up.hidden = true; });
+      };
+      cx.onclick = function () { histbar.hidden = true; };
+      histbar.append(info, from, to, go, cx, prev);
+      build();
+    }).catch(function (e) { histbar.textContent = ""; histbar.append(el("div", "q", "Couldn't load the history: " + e.message)); up.hidden = true; });
+  }
 
   // ---------- sending ----------
   // Text copied from Claude (and other Markdown apps) can carry hidden "\" before
