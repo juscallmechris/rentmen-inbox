@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
+  var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, prem: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
   var css = `
@@ -83,8 +83,7 @@
   #rmi .m.flagged .b{outline:2px solid var(--warn);outline-offset:2px}
   #rmi .m .act.fa{color:var(--accent)}
   #rmi .m .b{cursor:pointer}
-  #rmi .pm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#c99a2e;color:#1b1400;font-size:10.5px;font-weight:700;vertical-align:2px}
-  #rmi .head .dx{border:0;background:none;color:var(--muted);font-size:12px;padding:0 4px}
+  #rmi .pm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#e0392b;color:#fff;font-size:10.5px;font-weight:700;vertical-align:2px}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -134,33 +133,30 @@
 
   // ---------- locations (via the extension's background worker) ----------
   function wantLocations(names) {
-    var need = names.filter(function (n) { return !(n.toLowerCase() in S.locs); });
+    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem); });
     if (need.length) window.postMessage({ rmi: "loc-req", names: need }, location.origin);
   }
   window.addEventListener("message", function (e) {
     if (e.source !== window || !e.data || e.data.rmi !== "loc-res") return;
     Object.keys(e.data.map).forEach(function (k) { S.locs[k] = e.data.map[k]; });
+    var pm = e.data.prem || {}; Object.keys(pm).forEach(function (k) { S.prem[k] = pm[k]; });
     renderList(); renderHead();
   });
   function loc(n) { return S.locs[(n || "").toLowerCase()] || ""; }
 
   // ---------- premium members ----------
-  // Rentmen's conversation data says on each person whether they're a paying member.
-  // We look for any field about premium/VIP/membership that is switched on.
-  var PREM_KEY = /prem|vip|gold|paid|subscri|member|upgrad|platinum/i;
-  var PREM_ON = /^(1|true|yes|y|premium|vip|gold|paid|active|platinum|plus)$/i;
+  // Rentmen shows a PREMIUM tag on premium members' profile pages. For each person we know
+  // how often "premium" appears on their profile; everyone's page has the same baseline
+  // (menus, links), and premium members' pages have more. Needs 3+ profiles to compare.
   function premium(u) {
-    if (!u || typeof u !== "object") return false;
-    return Object.keys(u).some(function (k) {
-      if (!PREM_KEY.test(k)) return false;
-      var v = u[k];
-      if (v === true || v === 1) return true;
-      if (typeof v === "string") return PREM_ON.test(v.trim());
-      if (typeof v === "number") return v > 0 && /^is_|_status$|^has_/i.test(k);
-      return false;
-    });
+    var n = S.prem[String(u && u.username || "").toLowerCase()];
+    if (n == null) return false;
+    var vals = Object.keys(S.prem).map(function (k) { return S.prem[k]; }).filter(function (v) { return v != null; });
+    if (vals.length < 3) return false;
+    var base = Math.min.apply(null, vals);
+    return n > base;
   }
-  function pmBadge() { var b = el("span", "pm", "★ Premium"); b.title = "Premium member"; return b; }
+  function pmBadge() { var b = el("span", "pm", "Premium"); b.title = "Premium member (from their profile)"; return b; }
 
   // ---------- flags (saved on this device only) ----------
   // A flag marks a conversation (and the message you tapped) to follow up on later,
@@ -315,16 +311,7 @@
     fb.title = f ? "Edit or clear this flag" : "Flag this conversation to follow up later";
     fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
     var h2 = el("h2", null, n); if (premium(S.open.user)) h2.append(pmBadge());
-    // "Copy info" puts this person's account details (no messages) on the clipboard, for troubleshooting.
-    var dx = el("button", "dx", "Copy info"); dx.type = "button"; dx.title = "Copy this person's account details (no messages)";
-    dx.onclick = function () {
-      var c = S.open, o = {}; Object.keys(c).forEach(function (k) { if (k !== "last_message" && k !== "user") o[k] = c[k]; });
-      var t = JSON.stringify({ user: c.user, conversation: o }, null, 1);
-      var ok = function () { dx.textContent = "Copied"; setTimeout(function () { dx.textContent = "Copy info"; }, 2000); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt("Copy this:", t); });
-      else window.prompt("Copy this:", t);
-    };
-    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), a, fb, dx);
+    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), a, fb);
     if (f) head.append(el("span", "fn", "Follow up" + (f.city ? " in " + f.city : "") + (f.note ? " · " + f.note : "") + " · flagged " + ago(f.at)));
   }
 

@@ -21,16 +21,21 @@
 
   // 2) Profile locations: start from the ones already collected, look up new people once a second.
   var SEED = SEED_JSON;
-  var cache = null, queue = [], running = false;
+  var cache = null, pcache = null, queue = [], running = false, PREM_TTL = 7 * 86400000;
   function load() {
-    if (cache) return Promise.resolve(cache);
-    return Promise.resolve(GM.getValue("rmiLocations", null)).then(function (v) {
+    if (cache && pcache) return Promise.resolve(cache);
+    return Promise.all([GM.getValue("rmiLocations", null), GM.getValue("rmiPremium", null)]).then(function (vs) {
+      var v = vs[0];
       if (v) { try { cache = JSON.parse(v); } catch (e) { cache = null; } }
       if (!cache) { cache = {}; Object.keys(SEED).forEach(function (k) { cache[k] = SEED[k]; }); }
+      try { pcache = JSON.parse(vs[1] || "{}") || {}; } catch (e) { pcache = {}; }
       return cache;
     });
   }
-  function save() { try { GM.setValue("rmiLocations", JSON.stringify(cache)); } catch (e) {} }
+  function save() { try { GM.setValue("rmiLocations", JSON.stringify(cache)); GM.setValue("rmiPremium", JSON.stringify(pcache)); } catch (e) {} }
+  // How many times "premium" appears on the page. Every profile has the same baseline
+  // (menus, links); premium members' pages have more because of their PREMIUM tag.
+  function premCount(html) { return (html.match(/premium/gi) || []).length; }
   function parse(html) {
     var m = /Current Location<\/div>[\s\S]{0,400}?<span[^>]*>([^<]+)<\/span>/i.exec(html);
     if (m) return m[1].trim();
@@ -41,8 +46,12 @@
     if (running || !queue.length) return;
     running = true;
     var name = queue.shift();
-    var done = function (loc) {
-      if (loc !== null) { cache[name.toLowerCase()] = loc; save(); var o = {}; o[name.toLowerCase()] = loc; if (loc) window.postMessage({ rmi: "loc-res", map: o }, location.origin); }
+    var done = function (loc, n) {
+      if (loc !== null) {
+        var k = name.toLowerCase(); cache[k] = loc; pcache[k] = { n: n, at: Date.now() }; save();
+        var o = {}, p = {}; if (loc) o[k] = loc; p[k] = n;
+        window.postMessage({ rmi: "loc-res", map: o, prem: p }, location.origin);
+      }
       setTimeout(function () { running = false; work(); }, 1000);
     };
     try {
@@ -51,7 +60,8 @@
         onload: function (r) {
           var final = String(r.finalUrl || "");
           var same = !final || new URL(final).pathname.toLowerCase() === "/" + name.toLowerCase();
-          done(same ? parse(r.responseText || "") : "");
+          var h = r.responseText || "";
+          if (same) done(parse(h), premCount(h)); else done("", null);
         },
         onerror: function () { done(null); }, ontimeout: function () { done(null); }
       });
@@ -61,9 +71,14 @@
     if (e.source !== window || !e.data || e.data.rmi !== "loc-req") return;
     var names = e.data.names || [];
     load().then(function (c) {
-      var out = {};
-      names.forEach(function (n) { var k = String(n).toLowerCase(); if (k in c) { if (c[k]) out[k] = c[k]; } else if (queue.indexOf(n) < 0) queue.push(n); });
-      window.postMessage({ rmi: "loc-res", map: out }, location.origin);
+      var out = {}, prem = {};
+      names.forEach(function (n) {
+        var k = String(n).toLowerCase(), p = pcache[k];
+        if (k in c && c[k]) out[k] = c[k];
+        if (p) prem[k] = p.n;
+        if ((!(k in c) || !p || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
+      });
+      window.postMessage({ rmi: "loc-res", map: out, prem: prem }, location.origin);
       work();
     });
   });

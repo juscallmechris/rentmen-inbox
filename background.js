@@ -1,11 +1,12 @@
-// Keeps a cache of each person's "Current Location" from their Rentmen profile.
+// Keeps a cache of each person's "Current Location" and premium tag from their Rentmen profile.
 // Starts from the locations already collected, then looks up new people one per second.
-var KEY = "rmiLocations";
-var queue = [], running = false, cache = null;
+var KEY = "rmiLocations", PKEY = "rmiPremium", PREM_TTL = 7 * 86400000;
+var queue = [], running = false, cache = null, pcache = null;
 
 function load() {
-  if (cache) return Promise.resolve(cache);
-  return chrome.storage.local.get(KEY).then(function (s) {
+  if (cache && pcache) return Promise.resolve(cache);
+  return chrome.storage.local.get([KEY, PKEY]).then(function (s) {
+    pcache = s[PKEY] || {};
     if (s[KEY]) { cache = s[KEY]; return cache; }
     return fetch(chrome.runtime.getURL("locations.json")).then(function (r) { return r.json(); }).then(function (seed) {
       cache = {};
@@ -21,6 +22,9 @@ function parse(html) {
   var t = /in - (.+?) \| Rent\.Men/.exec(html);
   return t ? t[1].trim() : "";
 }
+// How many times "premium" appears on the page. Every profile has the same baseline
+// (menus, links); premium members' pages have more because of their PREMIUM tag.
+function premCount(html) { return (html.match(/premium/gi) || []).length; }
 
 function work() {
   if (running || !queue.length) return;
@@ -29,13 +33,15 @@ function work() {
   fetch("https://rent.men/" + encodeURIComponent(name), { credentials: "omit" })
     .then(function (r) {
       var same = new URL(r.url).pathname.toLowerCase() === "/" + name.toLowerCase();
-      return r.text().then(function (h) { return same ? parse(h) : ""; });
+      return r.text().then(function (h) { return same ? { loc: parse(h), n: premCount(h) } : { loc: "", n: null }; });
     })
     .catch(function () { return null; })
-    .then(function (loc) {
-      if (loc !== null) {
-        cache[name.toLowerCase()] = { loc: loc, at: Date.now() };
-        chrome.storage.local.set({ [KEY]: cache });
+    .then(function (res) {
+      if (res !== null) {
+        var k = name.toLowerCase();
+        cache[k] = { loc: res.loc, at: Date.now() };
+        pcache[k] = { n: res.n, at: Date.now() };
+        chrome.storage.local.set({ [KEY]: cache, [PKEY]: pcache });
       }
       setTimeout(function () { running = false; work(); }, 1000);
     });
@@ -44,14 +50,15 @@ function work() {
 chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (!msg || msg.type !== "locations") return;
   load().then(function (c) {
-    var out = {};
+    var out = {}, prem = {};
     (msg.names || []).forEach(function (n) {
-      var k = String(n).toLowerCase(), v = c[k];
+      var k = String(n).toLowerCase(), v = c[k], p = pcache[k];
       if (v) out[k] = v.loc;
-      else if (queue.indexOf(n) < 0) queue.push(n);
+      if (p) prem[k] = p.n;
+      if ((!v || !p || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
     });
     work();
-    reply({ map: out });
+    reply({ map: out, prem: prem });
   });
   return true;
 });
