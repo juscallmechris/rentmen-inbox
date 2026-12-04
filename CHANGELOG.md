@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.8.0 (Dec 4, 2026)
+- Computers: the inbox panel works like a **drawer**. Opening a conversation slides it away to the left, leaving a glowing bar on the edge. Hover over (or click) the bar to slide it back; it closes again when you pick a chat or move the mouse away.
+- **📌** at the top of the panel keeps it open instead. Remembered between visits.
+
 ## 1.7.2 (Dec 4, 2026)
 - Computers: drag the right edge of the inbox panel to make it wider or narrower. The width is remembered; double-click the edge to reset.
 

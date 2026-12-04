@@ -22,6 +22,21 @@
   #rmi .grip{position:absolute;top:0;right:-4px;width:8px;height:100%;cursor:col-resize;z-index:2}
   #rmi .grip:hover,#rmi .grip.on{background:var(--accent);opacity:.35}
   @media (max-width:760px){#rmi .grip{display:none}}
+  #rmi .rail{display:none}
+  #rmi .brand .pin{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 9px;font-size:12px}
+  #rmi .brand .pin[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+  @media (max-width:760px){#rmi .brand .pin{display:none}}
+  @media (min-width:761px){
+    #rmi.drawer{grid-template-columns:18px minmax(0,1fr)}
+    #rmi.drawer .main{grid-column:2}
+    #rmi.drawer .side{position:absolute;top:0;bottom:0;left:0;width:var(--sw,340px);z-index:5;transform:translateX(-100%);transition:transform .28s ease,box-shadow .28s ease}
+    #rmi.drawer.peek .side{transform:none;box-shadow:6px 0 28px rgba(0,0,0,.28)}
+    #rmi.drawer .rail{display:flex;align-items:center;justify-content:center;position:absolute;top:0;bottom:0;left:0;width:18px;z-index:6;cursor:pointer;color:var(--ink);font-size:14px;font-weight:700;
+      background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#fff));box-shadow:0 0 14px 2px color-mix(in srgb,var(--accent) 60%,transparent);transition:opacity .2s;animation:rmiGlow 2.4s ease-in-out infinite}
+    #rmi.drawer.peek .rail{opacity:0;pointer-events:none}
+  }
+  @keyframes rmiGlow{50%{box-shadow:0 0 22px 4px color-mix(in srgb,var(--accent) 75%,transparent)}}
+  @media (prefers-reduced-motion:reduce){#rmi .side{transition:none!important}#rmi .rail{animation:none!important}}
   #rmi .top{padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--rule)}
   #rmi .brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #rmi .brand b{font-size:16px}
@@ -314,7 +329,8 @@
   var top = el("div", "top");
   var brand = el("div", "brand");
   var toSite = el("button", "sw", "Rentmen view"); toSite.type = "button"; toSite.title = "Show Rentmen's own messenger";
-  brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"), toSite);
+  var pin = el("button", "pin", "📌"); pin.type = "button";
+  brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"), pin, toSite);
   var row1 = el("div", "row");
   var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
@@ -330,6 +346,24 @@
   // Drag the edge of the inbox panel to make it wider or narrower (computers). Double-click resets it.
   var grip = el("div", "grip"); grip.title = "Drag to resize. Double-click to reset";
   side.append(grip);
+  // Drawer (computers): once a conversation is open, the panel slides away to the left, leaving a
+  // glowing bar. Hover (or click) the bar to slide it back. 📌 keeps the panel open instead.
+  var rail = el("div", "rail", "›"); rail.title = "Show the inbox";
+  var pinned = false; try { pinned = localStorage.getItem("rmiPinned") === "1"; } catch (e) {}
+  function setPin(v) {
+    pinned = v; pin.setAttribute("aria-pressed", v);
+    pin.title = v ? "Panel stays open. Click to let it slide away when you open a chat" : "Keep the panel open";
+    try { localStorage.setItem("rmiPinned", v ? "1" : "0"); } catch (e) {}
+    drawer();
+  }
+  function drawer() { root.classList.toggle("drawer", !!S.open && !pinned); if (pinned || !S.open) root.classList.remove("peek"); }
+  var peekTimer = 0;
+  function peek(on) { clearTimeout(peekTimer); if (on) root.classList.add("peek"); else peekTimer = setTimeout(function () { root.classList.remove("peek"); }, 350); }
+  rail.addEventListener("mouseenter", function () { peek(true); });
+  rail.addEventListener("click", function () { peek(true); });
+  side.addEventListener("mouseenter", function () { if (root.classList.contains("peek")) peek(true); });
+  side.addEventListener("mouseleave", function () { if (root.classList.contains("drawer") && !document.querySelector("#rmi .grip.on")) peek(false); });
+  pin.onclick = function () { setPin(!pinned); };
   (function () {
     var saved = 0; try { saved = +localStorage.getItem("rmiSideW") || 0; } catch (e) {}
     function setW(w) { w = Math.max(260, Math.min(w, window.innerWidth - 360)); root.style.setProperty("--sw", w + "px"); return w; }
@@ -358,7 +392,8 @@
   form.append(att, box, send, file);
   var up = el("div", "up"); up.hidden = true;
   main.append(head, flagbar, histbar, thread, err, up, form);
-  root.append(side, main);
+  root.append(side, main, rail);
+  setPin(pinned);
   var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
   toSite.onclick = function () { root.hidden = true; sw.hidden = false; };
   sw.onclick = function () { root.hidden = false; sw.hidden = true; loadList(false).then(refreshOpen).catch(function () {}); };
@@ -518,7 +553,7 @@
   }
 
   function openConv(c) {
-    S.open = c; S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true; histbar.hidden = true;
+    S.open = c; drawer(); clearTimeout(peekTimer); root.classList.remove("peek"); S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true; histbar.hidden = true;
     root.classList.add("reading"); renderHead(); renderList();
     thread.textContent = ""; thread.append(el("div", "empty", "Loading…"));
     form.hidden = false; box.focus();
