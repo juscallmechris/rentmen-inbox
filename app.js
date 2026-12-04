@@ -94,6 +94,9 @@
   #rmi .hist .prev img{height:220px;border:1px solid var(--rule);border-radius:6px;cursor:zoom-in}
   #rmi .hist .prev img.big{height:auto;width:100%;max-width:540px;cursor:zoom-out}
   #rmi .hist .prev:has(img.big){flex-wrap:wrap}
+  #rmi .pl{cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+  #rmi .pl:hover{text-decoration-color:currentColor}
+  #rmi .head .sp{margin-left:auto}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -152,6 +155,17 @@
     var pm = e.data.prem || {}; Object.keys(pm).forEach(function (k) { S.prem[k] = pm[k]; });
     renderList(); renderHead();
   });
+  // Profile pages are addressed by username. Rentmen sends each person's current username with
+  // every inbox refresh, so this always uses the latest one, even if they've renamed.
+  function openProfile(c) {
+    var live = S.convs.filter(function (x) { return String(x.conversation_id) === String(c.conversation_id); })[0] || c;
+    window.open("https://rent.men/" + encodeURIComponent(live.user.username), "_blank", "noopener");
+  }
+  function profileName(tag, cls, c) {
+    var e = el(tag, cls); var t = el("span", "pl", c.user.username); t.title = "Open their profile";
+    t.onclick = function (ev) { ev.stopPropagation(); ev.preventDefault(); openProfile(c); };
+    e.append(t); return e;
+  }
   function loc(n) { return S.locs[(n || "").toLowerCase()] || ""; }
 
   // ---------- premium members ----------
@@ -403,7 +417,7 @@
       var lm = c.last_message || {};
       var theirs = theirsLast(c);
       var who = lm.user_id != null && !theirs ? "You: " : "";
-      var nm = el("span", "n", c.user.username);
+      var nm = profileName("span", "n", c);
       if (premium(c.user)) nm.append(pmBadge());
       if (isNew(c.user)) { var nw = el("span", "nw", "New acct"); nw.title = "Account looks less than a month old"; nm.append(nw); }
       if (theirs) nm.append(el("span", "rt", "Reply"));
@@ -425,16 +439,16 @@
     if (!S.open) return;
     var n = S.open.user.username;
     var back = el("button", "back", "← Inbox"); back.type = "button"; back.onclick = function () { root.classList.remove("reading"); };
-    var a = el("a", null, "Profile"); a.href = "https://rent.men/" + encodeURIComponent(n); a.target = "_blank"; a.rel = "noopener";
     var f = flagOf(S.open);
     var fb = el("button", "fb" + (f ? " on" : ""), f ? "🚩 Flagged" : "🚩 Flag"); fb.type = "button";
     fb.title = f ? "Edit or clear this flag" : "Flag this conversation to follow up later";
     fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
-    var h2 = el("h2", null, n); if (premium(S.open.user)) h2.append(pmBadge());
+    var h2 = profileName("h2", null, S.open); if (premium(S.open.user)) h2.append(pmBadge());
     if (isNew(S.open.user)) h2.append(el("span", "nw", "New acct"));
     var hb = el("button", "fb", "📜 History"); hb.type = "button"; hb.title = "Send them your old chat history as images";
     hb.onclick = function () { if (histbar.hidden) showHistory(); else histbar.hidden = true; };
-    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), a, fb, hb);
+    var spacer = el("span", "sp");
+    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), spacer, fb, hb);
     var sig = [], j = joinedBy(S.open.user), ot = onlineText(S.open.user), ct = chatText(chatOf(S.open));
     if (ot) sig.push(ot.charAt(0).toUpperCase() + ot.slice(1));
     if (j) sig.push((isNew(S.open.user) ? "New account: made in the last " + Math.max(1, Math.ceil((Date.now() - j) / DAY)) + " days" : "Account made by " + shortDate(j)) + " (estimate)");

@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.7.1 (Dec 4, 2026)
+- Tap a person's **name** (in the list or at the top of a conversation) to open their profile; tap anywhere else on a row to open the chat. Always uses their current username, so renamed accounts still open correctly.
+- Removed the separate "Profile" link.
+
 ## 1.7.0 (Dec 4, 2026)
 - **📜 History:** sends the other person your old chat history as images, for when Rentmen has wiped their copy (it does when you change your password). Loads the whole conversation, lets you pick the date range, shows a preview of every image, and asks before sending. Uses Rentmen's normal photo sending.
 - Photo sending was reorganized so both the 📎 button and History use the same steps.
