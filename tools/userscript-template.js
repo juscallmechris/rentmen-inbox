@@ -33,9 +33,13 @@
     });
   }
   function save() { try { GM.setValue("rmiLocations", JSON.stringify(cache)); GM.setValue("rmiPremium", JSON.stringify(pcache)); } catch (e) {} }
-  // How many times "premium" appears on the page. Every profile has the same baseline
-  // (menus, links); premium members' pages have more because of their PREMIUM tag.
-  function premCount(html) { return (html.match(/premium/gi) || []).length; }
+  // How often each label word appears on the page. Every profile has the same baseline (menus,
+  // links); a member's page has more of the word for their own label: PREMIUM (paying client),
+  // GOLD or PLATINUM (advertiser tiers).
+  function premCount(html) {
+    function n(re) { return (html.match(re) || []).length; }
+    return { p: n(/premium/gi), g: n(/\bgold\b/gi), t: n(/\bplatinum\b/gi) };
+  }
   function parse(html) {
     var m = /Current Location<\/div>[\s\S]{0,400}?<span[^>]*>([^<]+)<\/span>/i.exec(html);
     if (m) return m[1].trim();
@@ -76,7 +80,7 @@
         var k = String(n).toLowerCase(), p = pcache[k];
         if (k in c && c[k]) out[k] = c[k];
         if (p) prem[k] = p.n;
-        if ((!(k in c) || !p || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
+        if ((!(k in c) || !p || typeof p.n !== "object" || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
       });
       window.postMessage({ rmi: "loc-res", map: out, prem: prem }, location.origin);
       work();

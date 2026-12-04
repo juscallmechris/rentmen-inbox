@@ -115,6 +115,8 @@
   #rmi .pl{cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
   #rmi .pl:hover{text-decoration-color:currentColor}
   #rmi .head .sp{margin-left:auto}
+  #rmi .pm.gold{background:#d4a72c;color:#2b1d00}
+  #rmi .pm.platinum{background:#b9c2cc;color:#1d2530}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -164,7 +166,7 @@
 
   // ---------- locations (via the extension's background worker) ----------
   function wantLocations(names) {
-    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem); });
+    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem) || typeof S.prem[k] !== "object"; });
     if (need.length) window.postMessage({ rmi: "loc-req", names: need }, location.origin);
   }
   window.addEventListener("message", function (e) {
@@ -186,18 +188,26 @@
   }
   function loc(n) { return S.locs[(n || "").toLowerCase()] || ""; }
 
-  // ---------- premium members ----------
-  // Rentmen shows a PREMIUM tag on premium members' profile pages. For each person we know
-  // how often "premium" appears on their profile; everyone's page has the same baseline
-  // (menus, links), and premium members' pages have more. Needs 3+ profiles to compare.
-  function premium(u) {
-    var n = S.prem[String(u && u.username || "").toLowerCase()];
-    if (n == null) return false;
-    var vals = Object.keys(S.prem).map(function (k) { return S.prem[k]; }).filter(function (v) { return v != null; });
-    if (vals.length < 3) return false;
-    var base = Math.min.apply(null, vals);
-    return n > base;
+  // ---------- paid members ----------
+  // Rentmen labels paying members on their profile page: PREMIUM for clients, GOLD or PLATINUM
+  // for advertisers. For each person we know how often each label word appears on their profile;
+  // everyone's page has the same baseline (menus, links), and a member's own label adds to it.
+  // Needs 3+ profiles to compare.
+  function tier(u) {
+    var v = S.prem[String(u && u.username || "").toLowerCase()];
+    if (!v || typeof v !== "object") return "";
+    var all = Object.keys(S.prem).map(function (k) { return S.prem[k]; }).filter(function (x) { return x && typeof x === "object"; });
+    if (all.length < 3) return "";
+    function base(f) { return Math.min.apply(null, all.map(function (x) { return x[f] || 0; })); }
+    if ((v.t || 0) > base("t")) return "platinum";
+    if ((v.g || 0) > base("g")) return "gold";
+    if ((v.p || 0) > base("p")) return "premium";
+    return "";
   }
+  function premium(u) { return !!tier(u); }
+  var TIERS = { premium: ["Premium", "Premium client"], gold: ["Gold", "Gold advertiser"], platinum: ["Platinum", "Platinum advertiser"] };
+  function pmBadge(u, long) { var t = tier(u), b = el("span", "pm " + t, TIERS[t][long ? 1 : 0]); b.title = TIERS[t][1] + " (from their profile)"; return b; }
+
   // ---------- seriousness signals (saved on this device) ----------
   function lsJ(k) { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } }
   function lsW(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -303,7 +313,6 @@
     return "Chatting since " + (st.full ? "" : "at least ") + shortDate(st.first) + " (" + span + "): " + st.total + " messages, " + st.theirs + " from them, " + (st.total - st.theirs) + " from you";
   }
 
-  function pmBadge() { var b = el("span", "pm", "Premium"); b.title = "Premium member (from their profile)"; return b; }
 
   // ---------- flags (saved on this device only) ----------
   // A flag marks a conversation (and the message you tapped) to follow up on later,
@@ -475,7 +484,7 @@
       var theirs = theirsLast(c);
       var who = lm.user_id != null && !theirs ? "You: " : "";
       var nm = profileName("span", "n", c);
-      if (premium(c.user)) nm.append(pmBadge());
+      if (premium(c.user)) nm.append(pmBadge(c.user));
       if (isNew(c.user)) { var nw = el("span", "nw", "New acct"); nw.title = "Account looks less than a month old"; nm.append(nw); }
       if (theirs) nm.append(el("span", "rt", "Reply"));
       var stc = chatOf(c), cs = el("span", "cs", stc && stc.total ? stc.total + " msgs" : "");
@@ -500,7 +509,7 @@
     var fb = el("button", "fb" + (f ? " on" : ""), f ? "🚩 Flagged" : "🚩 Flag"); fb.type = "button";
     fb.title = f ? "Edit or clear this flag" : "Flag this conversation to follow up later";
     fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
-    var h2 = profileName("h2", null, S.open); if (premium(S.open.user)) h2.append(pmBadge());
+    var h2 = profileName("h2", null, S.open); if (premium(S.open.user)) h2.append(pmBadge(S.open.user, true));
     if (isNew(S.open.user)) h2.append(el("span", "nw", "New acct"));
     var hb = el("button", "fb", "📜 History"); hb.type = "button"; hb.title = "Send them your old chat history as images";
     hb.onclick = function () { if (histbar.hidden) showHistory(); else histbar.hidden = true; };
