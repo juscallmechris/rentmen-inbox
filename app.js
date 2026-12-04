@@ -12,13 +12,16 @@
   // ---------- style ----------
   var css = `
   #rmi{--bg:#f3f5f5;--panel:#fff;--rule:#dde3e3;--fg:#132022;--muted:#5d6b6d;--accent:#0f6b6b;--ink:#fff;--bub:#e7ecec;--warn:#b54708;
-    position:fixed;inset:0;z-index:2147483000;display:grid;grid-template-columns:340px minmax(0,1fr);background:var(--bg);color:var(--fg);
+    position:fixed;inset:0;z-index:2147483000;display:grid;grid-template-columns:var(--sw,340px) minmax(0,1fr);background:var(--bg);color:var(--fg);
     font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
   @media (prefers-color-scheme:dark){#rmi{--bg:#0f1516;--panel:#162022;--rule:#29373a;--fg:#e3ebea;--muted:#93a3a4;--accent:#5cc4c0;--ink:#062223;--bub:#223032;--warn:#f0a35e;color-scheme:dark}}
   #rmi[hidden],#rmi-switch[hidden],#rmi [hidden]{display:none!important}
   #rmi *{box-sizing:border-box}
   #rmi button{font:inherit;cursor:pointer}
-  #rmi .side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--panel)}
+  #rmi .side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--panel);position:relative}
+  #rmi .grip{position:absolute;top:0;right:-4px;width:8px;height:100%;cursor:col-resize;z-index:2}
+  #rmi .grip:hover,#rmi .grip.on{background:var(--accent);opacity:.35}
+  @media (max-width:760px){#rmi .grip{display:none}}
   #rmi .top{padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--rule)}
   #rmi .brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #rmi .brand b{font-size:16px}
@@ -324,6 +327,25 @@
   top.append(brand, row1, city);
   var list = el("div", "list");
   side.append(top, list);
+  // Drag the edge of the inbox panel to make it wider or narrower (computers). Double-click resets it.
+  var grip = el("div", "grip"); grip.title = "Drag to resize. Double-click to reset";
+  side.append(grip);
+  (function () {
+    var saved = 0; try { saved = +localStorage.getItem("rmiSideW") || 0; } catch (e) {}
+    function setW(w) { w = Math.max(260, Math.min(w, window.innerWidth - 360)); root.style.setProperty("--sw", w + "px"); return w; }
+    if (saved) setW(saved);
+    grip.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); grip.classList.add("on"); try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+      var w = side.getBoundingClientRect().width;
+      function move(ev) { w = setW(ev.clientX - side.getBoundingClientRect().left); }
+      function up() {
+        grip.classList.remove("on"); grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up);
+        try { localStorage.setItem("rmiSideW", String(Math.round(w))); } catch (e) {}
+      }
+      grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up);
+    });
+    grip.addEventListener("dblclick", function () { root.style.removeProperty("--sw"); try { localStorage.removeItem("rmiSideW"); } catch (e) {} });
+  })();
   var flagbar = el("div", "flagbar"); flagbar.hidden = true;
   var histbar = el("div", "flagbar hist"); histbar.hidden = true;
   var head = el("div", "head"), thread = el("div", "thread"), err = el("div", "err");

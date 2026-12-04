@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.7.2 (Dec 4, 2026)
+- Computers: drag the right edge of the inbox panel to make it wider or narrower. The width is remembered; double-click the edge to reset.
+
 ## 1.7.1 (Dec 4, 2026)
 - Tap a person's **name** (in the list or at the top of a conversation) to open their profile; tap anywhere else on a row to open the chat. Always uses their current username, so renamed accounts still open correctly.
 - Removed the separate "Profile" link.
