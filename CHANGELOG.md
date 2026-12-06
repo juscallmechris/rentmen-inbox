@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.8.2 (Dec 5, 2026)
+- Gray **Inactive** tag for advertisers whose Gold/Platinum subscription has lapsed: anyone the inbox has seen with Gold or Platinum before, or whose profile has advertiser-only details (incall/outcall), but who has no tier now.
+
 ## 1.8.1 (Dec 4, 2026)
 - Paid-member tags now tell clients from advertisers: red **Premium** (paying client), gold **Gold** and silver **Platinum** (advertiser tiers), read from the label on each profile page. The conversation header spells it out ("Premium client", "Gold advertiser").
 - Profiles already checked are rechecked once to pick up the new labels.

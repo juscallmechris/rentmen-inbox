@@ -117,6 +117,7 @@
   #rmi .head .sp{margin-left:auto}
   #rmi .pm.gold{background:#d4a72c;color:#2b1d00}
   #rmi .pm.platinum{background:#b9c2cc;color:#1d2530}
+  #rmi .pm.inactive{background:transparent;color:var(--muted);border:1px solid var(--muted)}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -166,7 +167,7 @@
 
   // ---------- locations (via the extension's background worker) ----------
   function wantLocations(names) {
-    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem) || typeof S.prem[k] !== "object"; });
+    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem) || typeof S.prem[k] !== "object" || (S.prem[k] && S.prem[k].a === undefined); });
     if (need.length) window.postMessage({ rmi: "loc-req", names: need }, location.origin);
   }
   window.addEventListener("message", function (e) {
@@ -193,19 +194,24 @@
   // for advertisers. For each person we know how often each label word appears on their profile;
   // everyone's page has the same baseline (menus, links), and a member's own label adds to it.
   // Needs 3+ profiles to compare.
+  var TSEEN = (function () { try { return JSON.parse(localStorage.getItem("rmiTierSeen") || "{}") || {}; } catch (e) { return {}; } })();
   function tier(u) {
     var v = S.prem[String(u && u.username || "").toLowerCase()];
     if (!v || typeof v !== "object") return "";
     var all = Object.keys(S.prem).map(function (k) { return S.prem[k]; }).filter(function (x) { return x && typeof x === "object"; });
     if (all.length < 3) return "";
     function base(f) { return Math.min.apply(null, all.map(function (x) { return x[f] || 0; })); }
-    if ((v.t || 0) > base("t")) return "platinum";
-    if ((v.g || 0) > base("g")) return "gold";
+    var k = String(u.user_id || u.username), was = TSEEN[k];
+    var t = (v.t || 0) > base("t") ? "platinum" : (v.g || 0) > base("g") ? "gold" : "";
+    if (t) { if (was !== t) { TSEEN[k] = t; lsW("rmiTierSeen", TSEEN); } return t; }
+    // An advertiser without Gold or Platinum: their subscription has lapsed. We know they advertise
+    // if we've seen them with a tier before, or their profile has advertiser-only details.
+    if (was || (v.a != null && (v.a || 0) > base("a"))) return "inactive";
     if ((v.p || 0) > base("p")) return "premium";
     return "";
   }
   function premium(u) { return !!tier(u); }
-  var TIERS = { premium: ["Premium", "Premium client"], gold: ["Gold", "Gold advertiser"], platinum: ["Platinum", "Platinum advertiser"] };
+  var TIERS = { premium: ["Premium", "Premium client"], gold: ["Gold", "Gold advertiser"], platinum: ["Platinum", "Platinum advertiser"], inactive: ["Inactive", "Advertiser, subscription lapsed"] };
   function pmBadge(u, long) { var t = tier(u), b = el("span", "pm " + t, TIERS[t][long ? 1 : 0]); b.title = TIERS[t][1] + " (from their profile)"; return b; }
 
   // ---------- seriousness signals (saved on this device) ----------
