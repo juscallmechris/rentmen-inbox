@@ -848,17 +848,22 @@
   // Text copied from Claude (and other Markdown apps) can carry hidden "\" before
   // punctuation, e.g. "was\." — strip those so they never reach the other person.
   function unescape(s) { return s.replace(/\\([\\`*_{}\[\]()#+\-.!>~|<"'])/g, "$1"); }
-  box.addEventListener("paste", function () { setTimeout(function () { box.value = unescape(box.value); }, 0); });
+  // Let the box grow with what you write or paste (up to its max height), so pasted paragraphs stay visible.
+  function grow() { box.style.height = "auto"; box.style.height = box.scrollHeight + 2 + "px"; }
+  box.addEventListener("input", grow);
+  box.addEventListener("paste", function () { setTimeout(function () { box.value = unescape(box.value); grow(); }, 0); });
   form.onsubmit = function (e) {
     e.preventDefault();
-    var t = unescape(box.value).trim();
+    // Line breaks pasted from Notes, Pages or Word can arrive as special
+    // separator characters; turn them into ordinary breaks Rentmen keeps.
+    var t = unescape(box.value).replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
     if (!t || !S.open || S.sending) return;
     S.sending = true; send.disabled = true; err.textContent = "";
     api("messages/send", { conversationID: String(S.open.conversation_id), message: t, type_id: "1", source: "1" })
       .then(function (r) {
         if (r && r.success === 0) throw new Error((r.message || r.error || "Rentmen didn't accept it").toString());
         notify("txt", r && r.tokens);
-        box.value = "";
+        box.value = ""; grow();
         return refreshOpen().then(function () { return loadList(false); });
       })
       .catch(function (e) { err.textContent = "Not sent: " + e.message + ". Your text is still in the box."; })

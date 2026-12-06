@@ -5,6 +5,11 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.9.0 (Dec 5, 2026)
+- **Line breaks survive pasting.** Rentmen's own message box flattens pasted text into one line. The add-on now remembers what you pasted there and puts the line and paragraph breaks back as the message is sent.
+- Inbox reply box: breaks pasted from Notes, Pages or Word (which use special separator characters) are turned into ordinary line breaks, and the box grows as you type or paste so you can see the paragraphs.
+- Bold, italics and other rich formatting still can't be sent; Rentmen only takes plain text.
+
 ## 1.8.1 (Dec 4, 2026)
 - Paid-member tags now tell clients from advertisers: red **Premium** (paying client), gold **Gold** and silver **Platinum** (advertiser tiers), read from the label on each profile page. The conversation header spells it out ("Premium client", "Gold advertiser").
 - Profiles already checked are rechecked once to pick up the new labels.
