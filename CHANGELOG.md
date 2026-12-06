@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.9.1 (Dec 5, 2026)
+- Gray **Inactive** tag for advertisers whose Gold/Platinum subscription has lapsed: anyone the inbox has seen with Gold or Platinum before, or whose profile has advertiser-only details (incall/outcall), but who has no tier now.
+
 ## 1.9.0 (Dec 5, 2026)
 - **Line breaks survive pasting.** Rentmen's own message box flattens pasted text into one line. The add-on now remembers what you pasted there and puts the line and paragraph breaks back as the message is sent.
 - Inbox reply box: breaks pasted from Notes, Pages or Word (which use special separator characters) are turned into ordinary line breaks, and the box grows as you type or paste so you can see the paragraphs.

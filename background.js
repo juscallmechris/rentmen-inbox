@@ -24,10 +24,10 @@ function parse(html) {
 }
 // How often each label word appears on the page. Every profile has the same baseline (menus,
 // links); a member's page has more of the word for their own label: PREMIUM (paying client),
-// GOLD or PLATINUM (advertiser tiers).
+// GOLD or PLATINUM (advertiser tiers). "a" counts words only advertisers' pages use (incall/outcall).
 function premCount(html) {
   function n(re) { return (html.match(re) || []).length; }
-  return { p: n(/premium/gi), g: n(/\bgold\b/gi), t: n(/\bplatinum\b/gi) };
+  return { p: n(/premium/gi), g: n(/\bgold\b/gi), t: n(/\bplatinum\b/gi), a: n(/\b(incall|outcall)s?\b/gi) };
 }
 
 function work() {
@@ -59,7 +59,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
       var k = String(n).toLowerCase(), v = c[k], p = pcache[k];
       if (v) out[k] = v.loc;
       if (p) prem[k] = p.n;
-      if ((!v || !p || typeof p.n !== "object" || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
+      if ((!v || !p || typeof p.n !== "object" || (p.n && p.n.a === undefined) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
     });
     work();
     reply({ map: out, prem: prem });
