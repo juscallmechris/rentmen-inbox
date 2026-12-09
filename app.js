@@ -181,7 +181,7 @@
 
   // ---------- locations (via the extension's background worker) ----------
   function wantLocations(names) {
-    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem) || typeof S.prem[k] !== "object" || (S.prem[k] && S.prem[k].a === undefined); });
+    var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem) || (S.prem[k] !== null && (typeof S.prem[k] !== "object" || S.prem[k].v !== 2)); });
     if (need.length) window.postMessage({ rmi: "loc-req", names: need }, location.origin);
   }
   window.addEventListener("message", function (e) {
@@ -204,24 +204,17 @@
   function loc(n) { return S.locs[(n || "").toLowerCase()] || ""; }
 
   // ---------- paid members ----------
-  // Rentmen labels paying members on their profile page: PREMIUM for clients, GOLD or PLATINUM
-  // for advertisers. For each person we know how often each label word appears on their profile;
-  // everyone's page has the same baseline (menus, links), and a member's own label adds to it.
-  // Needs 3+ profiles to compare.
-  var TSEEN = (function () { try { return JSON.parse(localStorage.getItem("rmiTierSeen") || "{}") || {}; } catch (e) { return {}; } })();
+  // Read from each person's profile page: the page title says whether they advertise ("Male Escort")
+  // or are a client ("Looking for…"), and a paid member's page has its tag on its own:
+  // PREMIUM for clients, GOLD or PLATINUM for advertisers. Only tags found that way are shown.
+  // An advertiser we've seen with Gold/Platinum before who has lost it is shown as Inactive.
+  var TSEEN = (function () { try { return JSON.parse(localStorage.getItem("rmiTierSeen2") || "{}") || {}; } catch (e) { return {}; } })();
+  function profileOf(u) { var v = S.prem[String(u && u.username || "").toLowerCase()]; return v && typeof v === "object" && v.v === 2 ? v : null; }
   function tier(u) {
-    var v = S.prem[String(u && u.username || "").toLowerCase()];
-    if (!v || typeof v !== "object") return "";
-    var all = Object.keys(S.prem).map(function (k) { return S.prem[k]; }).filter(function (x) { return x && typeof x === "object"; });
-    if (all.length < 3) return "";
-    function base(f) { return Math.min.apply(null, all.map(function (x) { return x[f] || 0; })); }
+    var v = profileOf(u); if (!v) return "";
     var k = String(u.user_id || u.username), was = TSEEN[k];
-    var t = (v.t || 0) > base("t") ? "platinum" : (v.g || 0) > base("g") ? "gold" : "";
-    if (t) { if (was !== t) { TSEEN[k] = t; lsW("rmiTierSeen", TSEEN); } return t; }
-    // An advertiser without Gold or Platinum: their subscription has lapsed. We know they advertise
-    // if we've seen them with a tier before, or their profile has advertiser-only details.
-    if (was || (v.a != null && (v.a || 0) > base("a"))) return "inactive";
-    if ((v.p || 0) > base("p")) return "premium";
+    if (v.label) { if (v.kind === "adv" && was !== v.label) { TSEEN[k] = v.label; lsW("rmiTierSeen2", TSEEN); } return v.label; }
+    if (v.kind === "adv" && was) return "inactive";
     return "";
   }
   function premium(u) { return !!tier(u); }
@@ -296,7 +289,9 @@
     for (var i = 0; i < joinMemo.length && joinMemo[i][0] >= uid; i++) best = joinMemo[i][1];
     return best;
   }
-  function isNew(u) { var j = joinedBy(u); return !!j && Date.now() - j < 30 * DAY; }
+  function joinedExact(u) { var v = profileOf(u); return v && v.since ? v.since : 0; }
+  function joined(u) { return joinedExact(u) || joinedBy(u); }
+  function isNew(u) { var j = joined(u); return !!j && Date.now() - j < 30 * DAY; }
 
   // Chat length: how long you've been talking, and how many messages each side has sent.
   var CKEY = "rmiChats", CH = lsJ(CKEY);
@@ -614,9 +609,10 @@
     hb.onclick = function () { if (histbar.hidden) showHistory(); else histbar.hidden = true; };
     var spacer = el("span", "sp");
     head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), spacer, fb, hb);
-    var sig = [], j = joinedBy(S.open.user), ot = onlineText(S.open.user), ct = chatText(chatOf(S.open));
+    var sig = [], j = joined(S.open.user), exact = !!joinedExact(S.open.user), ot = onlineText(S.open.user), ct = chatText(chatOf(S.open));
     if (ot) sig.push(ot.charAt(0).toUpperCase() + ot.slice(1));
-    if (j) sig.push((isNew(S.open.user) ? "New account: made in the last " + Math.max(1, Math.ceil((Date.now() - j) / DAY)) + " days" : "Account made by " + shortDate(j)) + " (estimate)");
+    if (j) sig.push(exact ? (isNew(S.open.user) ? "New account: member since " + shortDate(j) : "Member since " + shortDate(j))
+      : (isNew(S.open.user) ? "New account: made in the last " + Math.max(1, Math.ceil((Date.now() - j) / DAY)) + " days" : "Account made by " + shortDate(j)) + " (estimate)");
     if (ct) sig.push(ct);
     sig.forEach(function (t) { head.append(el("span", "sg", t)); });
     if (f) head.append(el("span", "fn", "Follow up" + (f.city ? " in " + f.city : "") + (f.note ? " · " + f.note : "") + " · saved " + ago(f.at)));

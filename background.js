@@ -22,12 +22,20 @@ function parse(html) {
   var t = /in - (.+?) \| Rent\.Men/.exec(html);
   return t ? t[1].trim() : "";
 }
-// How often each label word appears on the page. Every profile has the same baseline (menus,
-// links); a member's page has more of the word for their own label: PREMIUM (paying client),
-// GOLD or PLATINUM (advertiser tiers). "a" counts words only advertisers' pages use (incall/outcall).
+// What kind of member this is, read from their profile page (version 2 of this check).
+// kind: "adv" (the page title says Male Escort / massage) or "client" (title says "Looking for").
+// label: only a tag that stands alone in its own element, e.g. <span>PLATINUM</span>; words in
+// links, menus or descriptions don't count. since: the "Member Since" date clients' pages show.
 function premCount(html) {
-  function n(re) { return (html.match(re) || []).length; }
-  return { p: n(/premium/gi), g: n(/\bgold\b/gi), t: n(/\bplatinum\b/gi), a: n(/\b(incall|outcall)s?\b/gi) };
+  var title = (/<title[^>]*>([^<]*)<\/title>/i.exec(html) || [])[1] || "";
+  var kind = /looking for/i.test(title) ? "client" : /escort|massage/i.test(title) ? "adv" : "";
+  var label = "", re = /<(span|div|p|b|strong|label|small|em|i)\b[^>]*>\s*(premium|gold|platinum)\s*<\/\1>/gi, m, found = {};
+  while ((m = re.exec(html))) found[m[2].toLowerCase()] = 1;
+  if (kind === "adv") label = found.platinum ? "platinum" : found.gold ? "gold" : "";
+  else if (kind === "client") label = found.premium ? "premium" : "";
+  var ms = /Member Since[\s\S]{0,300}?>\s*(\d{1,2} [A-Za-z]{3,9} \d{4})\s*</i.exec(html);
+  var since = ms ? Date.parse(ms[1]) || 0 : 0;
+  return { v: 2, kind: kind, label: label, since: since };
 }
 
 function work() {
@@ -59,7 +67,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
       var k = String(n).toLowerCase(), v = c[k], p = pcache[k];
       if (v) out[k] = v.loc;
       if (p) prem[k] = p.n;
-      if ((!v || !p || typeof p.n !== "object" || (p.n && p.n.a === undefined) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
+      if ((!v || !p || (p.n !== null && (typeof p.n !== "object" || p.n.v !== 2)) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
     });
     work();
     reply({ map: out, prem: prem });

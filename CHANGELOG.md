@@ -5,6 +5,13 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.10.5 (Dec 9, 2026)
+- **Fixed false Platinum tags.** The old check compared how often words like "platinum" appeared across profile pages, and one unusual page made every profile look Platinum. Now:
+  - Advertiser vs. client comes from the profile's page title ("Male Escort…" vs. "Looking for…").
+  - A tag is shown only when the label sits on its own on the page (PREMIUM for clients, GOLD/PLATINUM for advertisers); words in menus, links or descriptions don't count.
+  - "Inactive" only for advertisers this version has itself seen with Gold/Platinum before. The old tier history is discarded.
+- Clients' **Member Since** date is used for account age when the profile shows it, instead of the estimate.
+
 ## 1.10.4 (Dec 9, 2026)
 - No more "Extension context invalidated" error when the add-on is reloaded while a Rentmen tab is open. (Refresh the tab after reloading to get the new version running.)
 
