@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.10.6 (Dec 9, 2026)
+- **Enter sends on every computer now, touchscreen laptops included.** 1.9.2 decided "computer or phone" from the touchscreen and mouse, and some Windows touchscreen laptops report themselves like a phone, so Enter kept adding a line there. Now only real phones (iPhone, Android phones) keep return-adds-a-line; everywhere else Enter sends and Shift+Enter adds a line.
+
 ## 1.10.5 (Dec 9, 2026)
 - **Fixed false Platinum tags.** The old check compared how often words like "platinum" appeared across profile pages, and one unusual page made every profile look Platinum. Now:
   - Advertiser vs. client comes from the profile's page title ("Male Escort…" vs. "Looking for…").

@@ -965,11 +965,15 @@
       .catch(function (e) { err.textContent = "Not sent: " + e.message + ". Your text is still in the box."; })
       .finally(function () { S.sending = false; send.disabled = false; box.focus(); });
   };
-  // Enter sends and Shift+Enter adds a line on anything with a mouse, trackpad or keyboard,
-  // including touchscreen laptops and iPads with a keyboard. Phones (touch only, no
-  // Shift+Enter on the on-screen keyboard): return adds a new line and the Send button sends.
+  // Enter sends and Shift+Enter adds a line everywhere except phones. Phones are picked out
+  // by the browser itself (not by touchscreen checks, which Windows touchscreen laptops fail):
+  // their on-screen keyboard has no Shift+Enter, so return adds a line and the Send button sends.
   var touch = false; try { touch = window.matchMedia("(pointer: coarse)").matches; } catch (e) {}
-  var phoneOnly = false; try { phoneOnly = touch && !window.matchMedia("(any-pointer: fine)").matches; } catch (e) {}
+  var phoneOnly = false;
+  try {
+    var ua = navigator.userAgent || "";
+    phoneOnly = (navigator.userAgentData && navigator.userAgentData.mobile === true) || /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox/i.test(ua);
+  } catch (e) {}
   box.placeholder = phoneOnly ? "Write a reply" : "Write a reply. Enter sends, Shift+Enter for a new line";
   box.addEventListener("keydown", function (e) {
     if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) {
