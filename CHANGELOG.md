@@ -5,6 +5,13 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.11.0 (Dec 9, 2026)
+- **✨ Polish:** a panel on the right of the inbox (computers) cleans up a message before you send it. Paste or type your draft (or tap "Take from reply box"), press **Polish** (or Ctrl+Enter), then **Use this** to drop the result into the reply box, or **Copy**.
+  - Fixes typos, spelling, grammar and punctuation, and changes as little as possible.
+  - Keeps a casual voice with slang and AAVE ("finna", "tryna", habitual "be" and so on are kept, never turned into formal English), and keeps your emojis, line breaks and flirtiness.
+- Uses Claude (Opus 5.5) with **your own Anthropic API key**, pasted once into the panel. The key is saved only in the add-on's storage on that device and is never in the repository.
+- The ✨ button next to 📎 opens or closes the panel; on phones it slides up from the bottom. Open or closed is remembered.
+
 ## 1.10.6 (Dec 9, 2026)
 - **Enter sends on every computer now, touchscreen laptops included.** 1.9.2 decided "computer or phone" from the touchscreen and mouse, and some Windows touchscreen laptops report themselves like a phone, so Enter kept adding a line there. Now only real phones (iPhone, Android phones) keep return-adds-a-line; everywhere else Enter sends and Shift+Enter adds a line.
 

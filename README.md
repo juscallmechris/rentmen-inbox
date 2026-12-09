@@ -16,6 +16,7 @@ own requests to read and send messages.
 - Premium badge, new-account tag, online history and chat length, to judge who's serious
 - Read and reply (Enter sends and Shift+Enter adds a line on computers; return adds a line on phones)
 - Quick emoji row above the reply box, plus a drawer with more (😀 More)
+- ✨ Polish panel: fixes typos and grammar in your draft with Claude, keeping slang and AAVE (needs your own Anthropic API key, stored only on your device)
 - Pasted text keeps its line and paragraph breaks, in the inbox and in Rentmen's own message box
 - Send someone your old chat history as images (📜 History)
 - View and send photos; unsend your own messages

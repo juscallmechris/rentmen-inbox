@@ -9,6 +9,7 @@
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @connect      rent.men
+// @connect      api.anthropic.com
 // ==/UserScript==
 
 (function () {
@@ -79,6 +80,31 @@
       });
     } catch (e) { done(null); }
   }
+  // Grammar polish. The key is kept only in this userscript's storage on this device.
+  POLISH_JS
+  window.addEventListener("message", function (e) {
+    if (e.source !== window || !e.data || e.data.rmi !== "pol-req") return;
+    var d = e.data;
+    function answer(res) { window.postMessage({ rmi: "pol-res", id: d.id, res: res }, location.origin); }
+    if (d.op === "polish-key") {
+      var k = String(d.key || "").trim();
+      GM.setValue("rmiAnthropicKey", k).then(function () { answer({ has: !!k }); });
+      return;
+    }
+    GM.getValue("rmiAnthropicKey", "").then(function (key) {
+      if (d.op === "polish-has") return answer({ has: !!key });
+      if (!key) return answer({ ok: false, error: "Add your API key first.", needKey: true });
+      var r = RMI_POLISH.request(String(d.text || ""));
+      try {
+        GM.xmlHttpRequest({
+          method: "POST", url: r.url, headers: RMI_POLISH.headers(key), data: r.body, anonymous: true,
+          onload: function (x) { answer(RMI_POLISH.read(x.status, x.responseText || "")); },
+          onerror: function () { answer({ ok: false, error: "Couldn't reach Claude. Check your connection." }); },
+          ontimeout: function () { answer({ ok: false, error: "Claude took too long. Try again." }); }
+        });
+      } catch (err) { answer({ ok: false, error: "Couldn't reach Claude." }); }
+    });
+  });
   window.addEventListener("message", function (e) {
     if (e.source !== window || !e.data || e.data.rmi !== "loc-req") return;
     var names = e.data.names || [];

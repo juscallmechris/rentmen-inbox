@@ -37,6 +37,29 @@
   }
   @keyframes rmiGlow{50%{box-shadow:0 0 22px 4px color-mix(in srgb,var(--accent) 75%,transparent)}}
   @media (prefers-reduced-motion:reduce){#rmi .side{transition:none!important}#rmi .rail{animation:none!important}}
+  /* Grammar polish panel on the right */
+  #rmi.pol{grid-template-columns:var(--sw,340px) minmax(0,1fr) 320px}
+  #rmi .polish{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding:14px;border-left:1px solid var(--rule);background:var(--panel)}
+  #rmi .polish .ph2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #rmi .polish .ph2 b{font-size:15px}
+  #rmi .polish .x{border:0;background:none;color:var(--muted);font-size:18px;padding:0 4px}
+  #rmi .polish .hint{font-size:12.5px;color:var(--muted);margin:0}
+  #rmi .polish textarea{width:100%;resize:vertical;min-height:110px;font-size:14px}
+  #rmi .polish .acts{display:flex;gap:6px;flex-wrap:wrap}
+  #rmi .polish .acts button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:13px}
+  #rmi .polish .acts button.go{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:600}
+  #rmi .polish .acts button:disabled{opacity:.5;cursor:default}
+  #rmi .polish .out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bub);border-radius:12px;padding:9px 12px;min-height:40px}
+  #rmi .polish .perr{color:var(--warn);font-size:12.5px}
+  #rmi .polish .keyrow{display:flex;gap:6px}
+  #rmi .polish .keyrow input{flex:1}
+  #rmi .polish .lnk{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px;text-align:left}
+  #rmi .polish a{color:var(--accent)}
+  @media (min-width:761px){#rmi.drawer.pol{grid-template-columns:18px minmax(0,1fr) 320px}}
+  @media (max-width:1100px) and (min-width:761px){#rmi.pol{grid-template-columns:var(--sw,300px) minmax(0,1fr) 280px}}
+  @media (max-width:760px){#rmi .polish{position:fixed;left:0;right:0;bottom:0;max-height:75%;z-index:7;border-left:0;border-top:1px solid var(--rule);border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.25)}}
+  #rmi form .polbtn{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:10px;padding:0 12px;font-size:16px}
+  #rmi form .polbtn[aria-pressed=true]{border-color:var(--accent)}
   #rmi .top{padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--rule)}
   #rmi .brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #rmi .brand b{font-size:16px}
@@ -475,10 +498,101 @@
     if (!emod.hidden) emoShow(emoRecent().length ? 0 : emoTab);
   };
   box.addEventListener("keydown", function (e) { if (e.key === "Escape" && !emod.hidden) emoMore.click(); });
-  form.append(emo, emod, att, box, send, file);
+  var polbtn = el("button", "polbtn", "✨"); polbtn.type = "button"; polbtn.title = "Polish grammar"; polbtn.setAttribute("aria-label", "Polish grammar");
+  form.append(emo, emod, att, polbtn, box, send, file);
   var up = el("div", "up"); up.hidden = true;
   main.append(head, flagbar, histbar, thread, err, up, form);
-  root.append(side, main, rail);
+  // ---------- grammar polish ----------
+  // Paste a draft, get back a cleaned-up version from Claude: typos and grammar fixed, same
+  // meaning, casual voice with slang and AAVE kept. The API key lives in the add-on's own
+  // storage on this device; the page only passes it along once when you save it.
+  var pol = el("aside", "polish"); pol.hidden = true; pol.setAttribute("aria-label", "Polish grammar");
+  var polHead = el("div", "ph2"), polX = el("button", "x", "×"); polX.type = "button"; polX.title = "Close"; polX.setAttribute("aria-label", "Close polish");
+  polHead.append(el("b", null, "✨ Polish"), polX);
+  var polHint = el("p", "hint", "Paste your message. You'll get it back with typos and grammar fixed, still in your voice.");
+  var polIn = el("textarea"); polIn.placeholder = "Paste or type your message here"; polIn.setAttribute("aria-label", "Message to polish");
+  var polActs = el("div", "acts");
+  var polGo = el("button", "go", "Polish"); polGo.type = "button";
+  var polGrab = el("button", null, "Take from reply box"); polGrab.type = "button";
+  polActs.append(polGo, polGrab);
+  var polErr = el("div", "perr"); polErr.hidden = true;
+  var polOut = el("div", "out"); polOut.hidden = true; polOut.setAttribute("aria-live", "polite");
+  var polActs2 = el("div", "acts"); polActs2.hidden = true;
+  var polUse = el("button", "go", "Use this"); polUse.type = "button"; polUse.title = "Put it in the reply box";
+  var polCopy = el("button", null, "Copy"); polCopy.type = "button";
+  polActs2.append(polUse, polCopy);
+  var polKeyBox = el("div"); polKeyBox.hidden = true;
+  var polKeyHint = el("p", "hint");
+  polKeyHint.append("Polish uses Claude and needs your own Anthropic API key (one time). Get one at ");
+  var polKeyLink = el("a", null, "console.anthropic.com"); polKeyLink.href = "https://console.anthropic.com/settings/keys"; polKeyLink.target = "_blank"; polKeyLink.rel = "noopener";
+  polKeyHint.append(polKeyLink, ". It stays on this device.");
+  var polKeyRow = el("div", "keyrow"), polKey = el("input"), polKeySave = el("button", "go", "Save");
+  polKey.type = "password"; polKey.placeholder = "sk-ant-..."; polKey.autocomplete = "off"; polKey.setAttribute("aria-label", "Anthropic API key");
+  polKeySave.type = "button";
+  var polKeyActs = el("div", "acts"); polKeyActs.append(polKeySave);
+  polKeyRow.append(polKey); polKeyBox.append(polKeyHint, polKeyRow, polKeyActs);
+  var polChange = el("button", "lnk", "Change API key"); polChange.type = "button"; polChange.hidden = true;
+  pol.append(polHead, polHint, polIn, polActs, polErr, polOut, polActs2, polKeyBox, polChange);
+
+  var polSeq = 0, polWait = {};
+  window.addEventListener("message", function (e) {
+    if (e.source !== window || !e.data || e.data.rmi !== "pol-res") return;
+    var f = polWait[e.data.id]; if (f) { delete polWait[e.data.id]; f(e.data.res || {}); }
+  });
+  function polAsk(op, extra) {
+    return new Promise(function (resolve) {
+      var id = ++polSeq, msg = { rmi: "pol-req", id: id, op: op };
+      Object.keys(extra || {}).forEach(function (k) { msg[k] = extra[k]; });
+      var t = setTimeout(function () { delete polWait[id]; resolve({ ok: false, error: "No answer. Refresh the page and try again." }); }, 90000);
+      polWait[id] = function (r) { clearTimeout(t); resolve(r); };
+      window.postMessage(msg, location.origin);
+    });
+  }
+  function polShowKey(show) { polKeyBox.hidden = !show; polChange.hidden = show; if (show) polKey.value = ""; }
+  function polSetErr(t) { polErr.textContent = t || ""; polErr.hidden = !t; }
+  function polOpen(v) {
+    pol.hidden = !v; root.classList.toggle("pol", v); polbtn.setAttribute("aria-pressed", v);
+    try { localStorage.setItem("rmiPolish", v ? "1" : "0"); } catch (e) {}
+    if (v) polAsk("polish-has").then(function (r) { polShowKey(!r.has); });
+  }
+  polbtn.onclick = function () { polOpen(pol.hidden); if (!pol.hidden && !polIn.value && box.value.trim()) polIn.value = box.value; };
+  polX.onclick = function () { polOpen(false); };
+  polGrab.onclick = function () { polIn.value = box.value; polIn.focus(); };
+  polKeySave.onclick = function () {
+    var k = polKey.value.trim(); if (!k) return;
+    polKeySave.disabled = true;
+    polAsk("polish-key", { key: k }).then(function (r) { polKeySave.disabled = false; polKey.value = ""; polShowKey(!r.has); polSetErr(r.has ? "" : r.error); });
+  };
+  polKey.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); polKeySave.click(); } });
+  polChange.onclick = function () { polShowKey(true); polKey.focus(); };
+  function polRun() {
+    var t = polIn.value.trim(); if (!t || polGo.disabled) return;
+    polGo.disabled = true; polGo.textContent = "Polishing…"; polSetErr("");
+    polAsk("polish", { text: t }).then(function (r) {
+      polGo.disabled = false; polGo.textContent = "Polish";
+      if (r.ok) { polOut.textContent = r.text; polOut.hidden = false; polActs2.hidden = false; }
+      else { polSetErr(r.error || "Something went wrong."); if (r.needKey || r.badKey) polShowKey(true); }
+    });
+  }
+  polGo.onclick = polRun;
+  polIn.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); polRun(); } });
+  polUse.onclick = function () {
+    box.value = polOut.textContent; box.dispatchEvent(new Event("input", { bubbles: true }));
+    if (window.matchMedia && window.matchMedia("(max-width:760px)").matches) polOpen(false);
+    box.focus();
+  };
+  polCopy.onclick = function () {
+    var t = polOut.textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { polCopy.textContent = "Copied"; setTimeout(function () { polCopy.textContent = "Copy"; }, 1500); }, function () {});
+  };
+
+  root.append(side, main, rail, pol);
+  // Open by default on computers; remembered after that.
+  (function () {
+    var v = null; try { v = localStorage.getItem("rmiPolish"); } catch (e) {}
+    var wide = window.matchMedia && window.matchMedia("(min-width:1000px)").matches;
+    if (v === "1" || (v === null && wide)) polOpen(true);
+  })();
   setPin(pinned);
   var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
   toSite.onclick = function () { root.hidden = true; sw.hidden = false; };

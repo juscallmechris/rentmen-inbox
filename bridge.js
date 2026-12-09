@@ -12,3 +12,14 @@ window.addEventListener("message", function (e) {
     });
   } catch (err) { answer(null); }
 });
+
+// Relays grammar-polish requests to the background worker, which holds the API key and calls Claude.
+window.addEventListener("message", function (e) {
+  if (e.source !== window || !e.data || e.data.rmi !== "pol-req") return;
+  var d = e.data;
+  function answer(res) { window.postMessage({ rmi: "pol-res", id: d.id, res: res || { ok: false, error: "The add-on was reloaded. Refresh this page." } }, location.origin); }
+  try {
+    if (!chrome.runtime || !chrome.runtime.id) return answer(null);
+    chrome.runtime.sendMessage({ type: d.op, text: d.text, key: d.key }, function (res) { void chrome.runtime.lastError; answer(res); });
+  } catch (err) { answer(null); }
+});

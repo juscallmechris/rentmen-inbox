@@ -1,3 +1,4 @@
+importScripts("polish.js");
 // Keeps a cache of each person's "Current Location" and premium tag from their Rentmen profile.
 // Starts from the locations already collected, then looks up new people one per second.
 var KEY = "rmiLocations", PKEY = "rmiPremium", PREM_TTL = 7 * 86400000;
@@ -71,6 +72,28 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
     });
     work();
     reply({ map: out, prem: prem });
+  });
+  return true;
+});
+
+// Grammar polish. The key is kept only in this add-on's storage on this computer.
+var AKEY = "rmiAnthropicKey";
+chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+  if (!msg || !/^polish/.test(msg.type)) return;
+  if (msg.type === "polish-key") {
+    var k = String(msg.key || "").trim();
+    (k ? chrome.storage.local.set({ [AKEY]: k }) : chrome.storage.local.remove(AKEY)).then(function () { reply({ has: !!k }); });
+    return true;
+  }
+  chrome.storage.local.get(AKEY).then(function (s) {
+    var key = s[AKEY];
+    if (msg.type === "polish-has") return reply({ has: !!key });
+    if (!key) return reply({ ok: false, error: "Add your API key first.", needKey: true });
+    var r = RMI_POLISH.request(String(msg.text || ""));
+    fetch(r.url, { method: "POST", headers: RMI_POLISH.headers(key), body: r.body })
+      .then(function (res) { return res.text().then(function (t) { return RMI_POLISH.read(res.status, t); }); })
+      .catch(function () { return { ok: false, error: "Couldn't reach Claude. Check your connection." }; })
+      .then(reply);
   });
   return true;
 });

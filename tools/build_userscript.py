@@ -23,7 +23,9 @@ def main():
             "\n}\nif(document.body) __rmiStart(); else document.addEventListener('DOMContentLoaded', __rmiStart);\n})();")
     seed = open(seed_path, encoding="utf-8").read() if seed_path else "{}"
     t = open(os.path.join(ROOT, "tools", "userscript-template.js"), encoding="utf-8").read()
+    polish = open(os.path.join(ROOT, "polish.js"), encoding="utf-8").read()
     out = t.replace("VERSION", version, 1).replace("PAGE_CODE", json.dumps(page), 1).replace("SEED_JSON", seed, 1)
+    out = out.replace("POLISH_JS", polish.replace("\n", "\n  "), 1)
     sys.stdout.write(out)
 
 if __name__ == "__main__":

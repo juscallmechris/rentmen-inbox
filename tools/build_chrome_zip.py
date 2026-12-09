@@ -6,7 +6,7 @@ Usage:  python3 tools/build_chrome_zip.py OUTPUT_DIR
 import os, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["manifest.json", "app.js", "hook.js", "bridge.js", "background.js", "locations.json"]
+FILES = ["manifest.json", "app.js", "hook.js", "bridge.js", "background.js", "polish.js", "locations.json"]
 
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
