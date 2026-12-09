@@ -94,7 +94,7 @@
     GM.getValue("rmiAnthropicKey", "").then(function (key) {
       if (d.op === "polish-has") return answer({ has: !!key });
       if (!key) return answer({ ok: false, error: "Add your API key first.", needKey: true });
-      var r = RMI_POLISH.request(String(d.text || ""));
+      var r = RMI_POLISH.request(String(d.text || ""), d.context);
       try {
         GM.xmlHttpRequest({
           method: "POST", url: r.url, headers: RMI_POLISH.headers(key), data: r.body, anonymous: true,

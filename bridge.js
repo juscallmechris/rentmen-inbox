@@ -20,6 +20,6 @@ window.addEventListener("message", function (e) {
   function answer(res) { window.postMessage({ rmi: "pol-res", id: d.id, res: res || { ok: false, error: "The add-on was reloaded. Refresh this page." } }, location.origin); }
   try {
     if (!chrome.runtime || !chrome.runtime.id) return answer(null);
-    chrome.runtime.sendMessage({ type: d.op, text: d.text, key: d.key }, function (res) { void chrome.runtime.lastError; answer(res); });
+    chrome.runtime.sendMessage({ type: d.op, text: d.text, context: d.context, key: d.key }, function (res) { void chrome.runtime.lastError; answer(res); });
   } catch (err) { answer(null); }
 });

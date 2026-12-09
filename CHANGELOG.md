@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.11.4 (Dec 9, 2026)
+- ✨ Polish now reads the **last 10 text messages** of the open chat along with your draft, so it knows what you're replying to and can pick the right missing word or punctuation. Only your draft is changed. Those recent messages (yours and theirs) are sent to Claude with each polish; this is always on.
+
 ## 1.11.3 (Dec 9, 2026)
 - ✨ Polish works out which missing word you meant from the rest of the message, instead of guessing. "Yea, but what you like." in a teasing message becomes "Yeah, but that's what you like.", not a question. It no longer turns statements into questions unless they clearly are.
 

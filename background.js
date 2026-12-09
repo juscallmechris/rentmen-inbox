@@ -89,7 +89,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
     var key = s[AKEY];
     if (msg.type === "polish-has") return reply({ has: !!key });
     if (!key) return reply({ ok: false, error: "Add your API key first.", needKey: true });
-    var r = RMI_POLISH.request(String(msg.text || ""));
+    var r = RMI_POLISH.request(String(msg.text || ""), msg.context);
     fetch(r.url, { method: "POST", headers: RMI_POLISH.headers(key), body: r.body })
       .then(function (res) { return res.text().then(function (t) { return RMI_POLISH.read(res.status, t); }); })
       .catch(function () { return { ok: false, error: "Couldn't reach Claude. Check your connection." }; })

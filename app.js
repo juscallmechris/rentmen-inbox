@@ -538,12 +538,19 @@
     polBar.append(t, k, save, polBtn("Cancel", "lnk", polHide));
     k.focus();
   }
+  // The last few text messages of the open chat, so Claude knows what you're replying to.
+  function polContext() {
+    if (!S.open || !S.msgs) return [];
+    return S.msgs.filter(function (m) { return String(m.type_id) === "1" || m.type_id == null; }).slice(-10).map(function (m) {
+      return { me: S.me != null && String(m.user_id) === String(S.me), text: text(m).slice(0, 1000) };
+    });
+  }
   function polRun() {
     var t = box.value.trim();
     if (polbtn.disabled) return;
     if (!t) { polMsg("Type or paste your message in the reply box, then press ✨."); box.focus(); return; }
     polbtn.disabled = true; polbtn.classList.add("busy"); polMsg("Polishing…");
-    polAsk("polish", { text: t }).then(function (r) {
+    polAsk("polish", { text: t, context: polContext() }).then(function (r) {
       polbtn.disabled = false; polbtn.classList.remove("busy");
       if (r.needKey || r.badKey) return polKeyAsk(r.badKey ? r.error : "");
       if (!r.ok) return polMsg(r.error || "Something went wrong.", true);
