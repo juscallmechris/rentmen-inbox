@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.10.4 (Dec 9, 2026)
+- No more "Extension context invalidated" error when the add-on is reloaded while a Rentmen tab is open. (Refresh the tab after reloading to get the new version running.)
+
 ## 1.10.3 (Dec 9, 2026)
 - Computers: the inbox panel now **stays open by default**. The **⇤ Auto-hide** button at the top of the panel turns on the slide-away drawer (replaces the 📌 pin, which worked the other way around).
 
