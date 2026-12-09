@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.10.2 (Dec 9, 2026)
+- **Unread chats stand out:** tinted background, a teal bar on the left, bold name and text, and a dot. Read chats are dimmer.
+- Unread now also counts messages that arrived since you last opened the chat in this inbox, even when Rentmen already treats them as read (for example because its own messenger in the background opened them). The first time it runs, everything already there counts as read.
+
 ## 1.10.1 (Dec 9, 2026)
 - "Flag" is now **Save**: ☆ Save / ⭐ Saved in the conversation header, "⭐ Save for later" when you tap a message, and a **⭐ Saved** filter in the list. Teal and gold instead of warning orange. Everything you flagged before is still there as saved.
 

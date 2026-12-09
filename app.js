@@ -59,7 +59,9 @@
   #rmi .c .n{font-weight:500}
   #rmi .c.unread .n{font-weight:700}
   #rmi .c.unread .p{color:var(--fg);font-weight:600}
-  #rmi .c:not(.unread) .n,#rmi .c:not(.unread) .p{opacity:.8}
+  #rmi .c:not(.unread) .n,#rmi .c:not(.unread) .p{opacity:.72}
+  #rmi .c.unread{background:color-mix(in srgb,var(--accent) 11%,var(--panel));box-shadow:inset 4px 0 0 var(--accent)}
+  #rmi .c.unread:hover{background:color-mix(in srgb,var(--accent) 17%,var(--panel))}
   #rmi .c .rt{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-size:10.5px;font-weight:600;vertical-align:2px;opacity:1}
   #rmi .c.unread .n::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:1px}
   #rmi .main{display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -507,7 +509,7 @@
       S.convs = Object.keys(byId).map(function (k) { return byId[k]; })
         .filter(function (c) { return ts(c.time) >= cutoff; })
         .sort(function (a, b) { return ts(b.time) - ts(a.time); });
-      if (S.open) { var cur = byId[S.open.conversation_id]; if (cur) S.open = cur; }
+      if (S.open) { var cur = byId[S.open.conversation_id]; if (cur) { S.open = cur; if (!root.hidden && !document.hidden) markSeen(cur); } }
       wantLocations(S.convs.map(function (c) { return c.user && c.user.username; }).filter(Boolean));
       renderCities(); renderList();
     }
@@ -523,6 +525,8 @@
       });
     }
     return page(1).then(function () {
+      // First time on this device: count everything already here as seen, so only new messages light up.
+      if (full && !SEEN.__init) { S.convs.forEach(function (c) { if (!(+c.total_unread > 0)) markSeen(c); }); SEEN.__init = 1; saveSeen(); }
       publish();
       if (!S.open) { thread.textContent = ""; thread.append(el("div", "empty", S.convs.length ? "Pick a conversation." : "No conversations in the last " + DAYS + " days.")); }
     }).finally(function () { S.loading = false; });
@@ -543,20 +547,35 @@
     flagged.textContent = "⭐ Saved" + (nf ? " (" + nf + ")" : "");
   }
 
+  // Unread: Rentmen's own unread count, or (kept on this device) a message from them that arrived
+  // after you last opened the conversation here. The second part catches chats Rentmen already
+  // counts as read, e.g. because its own messenger in the background opened them.
+  var SKEY = "rmiSeenMsg", SEEN = (function () { try { return JSON.parse(localStorage.getItem(SKEY) || "{}") || {}; } catch (e) { return {}; } })();
+  function saveSeen() { try { localStorage.setItem(SKEY, JSON.stringify(SEEN)); } catch (e) {} }
+  function markSeen(c) {
+    var lm = c && c.last_message; if (!lm || lm.message_id == null) return;
+    if (SEEN[String(c.conversation_id)] !== String(lm.message_id)) { SEEN[String(c.conversation_id)] = String(lm.message_id); saveSeen(); }
+  }
+  function isUnread(c) {
+    if (+c.total_unread > 0) return true;
+    if (!SEEN.__init || !theirsLast(c)) return false;
+    var id = String(c.conversation_id);
+    return SEEN[id] !== String(c.last_message.message_id);
+  }
   // They sent the last message when its author is the other person in the conversation.
   function theirsLast(c) { var lm = c.last_message; return !!(lm && c.user && String(lm.user_id) === String(c.user.user_id)); }
   function renderList() {
     list.textContent = "";
     var shown = (S.flagOnly ? flaggedConvs() : S.convs).filter(function (c) {
       var n = c.user.username, l = loc(n), f = flagOf(c);
-      if (S.unreadOnly && !(+c.total_unread > 0)) return false;
+      if (S.unreadOnly && !isUnread(c)) return false;
       if (S.replyOnly && !theirsLast(c)) return false;
       if (S.city && l !== S.city && !(f && f.city === S.city)) return false;
       if (S.filter && [n, l, f ? f.city : "", f ? f.note : ""].join("\n").toLowerCase().indexOf(S.filter) < 0) return false;
       return true;
     });
     shown.forEach(function (c) {
-      var b = el("button", "c" + (+c.total_unread > 0 ? " unread" : "")); b.type = "button";
+      var b = el("button", "c" + (isUnread(c) ? " unread" : "")); b.type = "button";
       b.setAttribute("aria-current", S.open && S.open.conversation_id === c.conversation_id);
       var lm = c.last_message || {};
       var theirs = theirsLast(c);
@@ -661,6 +680,7 @@
       if (!same(c)) return;
       renderThread(true);
       countChat(c);
+      markSeen(c);
       if (+c.total_unread > 0) {
         api("removeUnreadMessages", { conversationID: String(c.conversation_id) }).catch(function () {});
         c.total_unread = 0; renderList();
