@@ -11,7 +11,7 @@ own requests to read and send messages.
 - Last 30 days of conversations, newest first, with each person's profile city
 - Search by name or city, city filter, Unread and Needs reply filters
 - Bold unread rows, "You:" for your last message, "Reply" tag when they messaged last
-- Flag messages for later with a follow-up city and note; 🚩 Flagged filter (flags stay on each device)
+- Save messages for later with a follow-up city and note; ⭐ Saved filter (saves stay on each device)
 - Premium badge, new-account tag, online history and chat length, to judge who's serious
 - Read and reply (Enter sends and Shift+Enter adds a line on computers; return adds a line on phones)
 - Quick emoji row above the reply box, plus a drawer with more (😀 More)

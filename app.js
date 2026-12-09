@@ -101,16 +101,16 @@
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
   #rmi .back{display:none;border:0;background:none;color:var(--accent);padding:0}
   #rmi .brand .sw{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
-  #rmi .c .fl{grid-column:1/-1;font-size:12px;color:var(--warn);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .c .fl{grid-column:1/-1;font-size:12px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #rmi .head .fb{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
-  #rmi .head .fb.on{border-color:var(--warn);color:var(--warn)}
-  #rmi .head .fn{flex-basis:100%;color:var(--warn);font-size:12.5px}
+  #rmi .head .fb.on{border-color:#d4a72c;color:var(--fg);background:color-mix(in srgb,#d4a72c 18%,var(--bg))}
+  #rmi .head .fn{flex-basis:100%;color:var(--accent);font-size:12.5px}
   #rmi .flagbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--rule);background:var(--panel)}
   #rmi .flagbar input{flex:1 1 150px}
   #rmi .flagbar .q{flex-basis:100%;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #rmi .flagbar button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:12.5px}
   #rmi .flagbar button.go{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:600}
-  #rmi .m.flagged .b{outline:2px solid var(--warn);outline-offset:2px}
+  #rmi .m.flagged .b{outline:2px solid #d4a72c;outline-offset:2px}
   #rmi .m .act.fa{color:var(--accent)}
   #rmi .m .b{cursor:pointer}
   #rmi .pm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#e0392b;color:#fff;font-size:10.5px;font-weight:700;vertical-align:2px}
@@ -332,8 +332,8 @@
   }
 
 
-  // ---------- flags (saved on this device only) ----------
-  // A flag marks a conversation (and the message you tapped) to follow up on later,
+  // ---------- saved for later (on this device only; called "flags" in the code) ----------
+  // Saving marks a conversation (and the message you tapped) to follow up on later,
   // with the city you'll be in when you want to reply and an optional note.
   var FKEY = "rmiFlags";
   function loadFlags() { try { return JSON.parse(localStorage.getItem(FKEY) || "{}") || {}; } catch (e) { return {}; } }
@@ -341,7 +341,7 @@
   S.flags = loadFlags();
   window.addEventListener("storage", function (e) { if (e.key === FKEY) { S.flags = loadFlags(); renderCities(); renderList(); renderHead(); } });
   function flagOf(c) { return c ? S.flags[String(c.conversation_id)] || null : null; }
-  // Flagged conversations, including ones older than the 30-day list.
+  // Saved conversations, including ones older than the 30-day list.
   function flaggedConvs() {
     var by = {}; S.convs.forEach(function (c) { by[String(c.conversation_id)] = c; });
     return Object.keys(S.flags).map(function (id) {
@@ -363,8 +363,8 @@
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
   var needs = el("button", "tog", "Needs reply"); needs.type = "button"; needs.setAttribute("aria-pressed", "false");
   needs.title = "Conversations where they messaged last";
-  var flagged = el("button", "tog", "🚩 Flagged"); flagged.type = "button"; flagged.setAttribute("aria-pressed", "false");
-  flagged.title = "Conversations you flagged to follow up on";
+  var flagged = el("button", "tog", "⭐ Saved"); flagged.type = "button"; flagged.setAttribute("aria-pressed", "false");
+  flagged.title = "Conversations you saved to follow up on";
   row1.append(q, unread, needs, flagged);
   var city = el("select"); city.setAttribute("aria-label", "City");
   top.append(brand, row1, city);
@@ -540,7 +540,7 @@
     city.value = cur;
     if (city.value !== cur) S.city = city.value;
     var nf = Object.keys(S.flags).length;
-    flagged.textContent = "🚩 Flagged" + (nf ? " (" + nf + ")" : "");
+    flagged.textContent = "⭐ Saved" + (nf ? " (" + nf + ")" : "");
   }
 
   // They sent the last message when its author is the other person in the conversation.
@@ -569,11 +569,11 @@
       if (stc && stc.total) cs.title = chatText(stc);
       b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), cs, el("span", "p", who + (text(lm) || "")));
       var f = flagOf(c);
-      if (f) b.append(el("span", "fl", "🚩 " + ([f.city, f.note].filter(Boolean).join(" · ") || "Flagged")));
+      if (f) b.append(el("span", "fl", "⭐ " + ([f.city, f.note].filter(Boolean).join(" · ") || "Saved")));
       b.onclick = function () { openConv(c); };
       list.append(b);
     });
-    if (!shown.length && S.flagOnly && !Object.keys(S.flags).length) list.append(el("div", "empty", "Nothing flagged yet. Open a conversation, tap a message, and choose Flag for later."));
+    if (!shown.length && S.flagOnly && !Object.keys(S.flags).length) list.append(el("div", "empty", "Nothing saved yet. Open a conversation, tap a message, and choose Save for later."));
     else if (!shown.length && (S.convs.length || S.flagOnly)) list.append(el("div", "empty", "No conversations match."));
   }
 
@@ -584,8 +584,8 @@
     var n = S.open.user.username;
     var back = el("button", "back", "← Inbox"); back.type = "button"; back.onclick = function () { root.classList.remove("reading"); };
     var f = flagOf(S.open);
-    var fb = el("button", "fb" + (f ? " on" : ""), f ? "🚩 Flagged" : "🚩 Flag"); fb.type = "button";
-    fb.title = f ? "Edit or clear this flag" : "Flag this conversation to follow up later";
+    var fb = el("button", "fb" + (f ? " on" : ""), f ? "⭐ Saved" : "☆ Save"); fb.type = "button";
+    fb.title = f ? "Edit or remove this save" : "Save this conversation to follow up later";
     fb.onclick = function () { if (flagbar.hidden) showFlagBar(null); else flagbar.hidden = true; };
     var h2 = profileName("h2", null, S.open); if (premium(S.open.user)) h2.append(pmBadge(S.open.user, true));
     if (isNew(S.open.user)) h2.append(el("span", "nw", "New acct"));
@@ -598,7 +598,7 @@
     if (j) sig.push((isNew(S.open.user) ? "New account: made in the last " + Math.max(1, Math.ceil((Date.now() - j) / DAY)) + " days" : "Account made by " + shortDate(j)) + " (estimate)");
     if (ct) sig.push(ct);
     sig.forEach(function (t) { head.append(el("span", "sg", t)); });
-    if (f) head.append(el("span", "fn", "Follow up" + (f.city ? " in " + f.city : "") + (f.note ? " · " + f.note : "") + " · flagged " + ago(f.at)));
+    if (f) head.append(el("span", "fn", "Follow up" + (f.city ? " in " + f.city : "") + (f.note ? " · " + f.note : "") + " · saved " + ago(f.at)));
   }
 
   // The flag editor under the header. m = the message you tapped (or null from the header button).
@@ -611,7 +611,7 @@
     var ci = el("input"); ci.placeholder = "City to follow up in"; ci.setAttribute("aria-label", "City to follow up in");
     ci.value = f ? f.city : loc(c.user.username);
     var no = el("input"); no.placeholder = "Note (optional)"; no.setAttribute("aria-label", "Note"); no.value = f ? f.note : "";
-    var sv = el("button", "go", f ? "Save" : "Flag for later"); sv.type = "button";
+    var sv = el("button", "go", f ? "Update" : "Save for later"); sv.type = "button";
     var cx = el("button", null, "Cancel"); cx.type = "button";
     sv.onclick = function () {
       S.flags[id] = {
@@ -625,7 +625,7 @@
     cx.onclick = function () { flagbar.hidden = true; };
     flagbar.append(ci, no, sv);
     if (f) {
-      var rm = el("button", null, "Done · remove flag"); rm.type = "button";
+      var rm = el("button", null, "Done · remove"); rm.type = "button";
       rm.onclick = function () { delete S.flags[id]; saveFlags(); flagbar.hidden = true; refreshFlags(); };
       flagbar.append(rm);
     }
@@ -706,7 +706,7 @@
       bub.onclick = function (e) {
         if (e.target.closest && e.target.closest("a")) return;
         var ex = w.querySelectorAll(".act"); if (ex.length) { ex.forEach(function (x) { x.remove(); }); return; }
-        var fa = el("button", "act fa", isFlag ? "🚩 Edit flag" : "🚩 Flag for later"); fa.type = "button";
+        var fa = el("button", "act fa", isFlag ? "⭐ Edit saved" : "⭐ Save for later"); fa.type = "button";
         fa.onclick = function () { fa.remove(); w.querySelectorAll(".act").forEach(function (x) { x.remove(); }); showFlagBar(m); };
         w.append(fa);
         if (mine) {
