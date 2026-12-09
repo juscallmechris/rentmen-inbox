@@ -875,10 +875,19 @@
       .catch(function (e) { err.textContent = "Not sent: " + e.message + ". Your text is still in the box."; })
       .finally(function () { S.sending = false; send.disabled = false; box.focus(); });
   };
-  // Phones: return adds a new line and the Send button sends. Computers: Enter sends, Shift+Enter adds a line.
+  // Enter sends and Shift+Enter adds a line on anything with a mouse, trackpad or keyboard,
+  // including touchscreen laptops and iPads with a keyboard. Phones (touch only, no
+  // Shift+Enter on the on-screen keyboard): return adds a new line and the Send button sends.
   var touch = false; try { touch = window.matchMedia("(pointer: coarse)").matches; } catch (e) {}
-  box.placeholder = touch ? "Write a reply" : "Write a reply. Enter sends, Shift+Enter for a new line";
-  box.addEventListener("keydown", function (e) { if (!touch && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  var phoneOnly = false; try { phoneOnly = touch && !window.matchMedia("(any-pointer: fine)").matches; } catch (e) {}
+  box.placeholder = phoneOnly ? "Write a reply" : "Write a reply. Enter sends, Shift+Enter for a new line";
+  box.addEventListener("keydown", function (e) {
+    if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) {
+      // Phones: only a hardware keyboard's Enter sends; the on-screen return key keeps adding lines.
+      if (phoneOnly) return;
+      e.preventDefault(); form.requestSubmit();
+    }
+  });
 
   // ---------- phone alerts ----------
   // Runs only on the device where alerts were switched on (it stores a private ntfy topic).

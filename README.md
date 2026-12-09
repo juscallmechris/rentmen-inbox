@@ -13,7 +13,7 @@ own requests to read and send messages.
 - Bold unread rows, "You:" for your last message, "Reply" tag when they messaged last
 - Flag messages for later with a follow-up city and note; 🚩 Flagged filter (flags stay on each device)
 - Premium badge, new-account tag, online history and chat length, to judge who's serious
-- Read and reply (Enter sends on computers; return adds a line on phones)
+- Read and reply (Enter sends and Shift+Enter adds a line on computers; return adds a line on phones)
 - Pasted text keeps its line and paragraph breaks, in the inbox and in Rentmen's own message box
 - Send someone your old chat history as images (📜 History)
 - View and send photos; unsend your own messages

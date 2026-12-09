@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.9.2 (Dec 9, 2026)
+- **Enter sends, Shift+Enter adds a new line** on every computer, including touchscreen laptops and tablets with a mouse or trackpad (before, a touchscreen made Enter add a line instead).
+- Phones with only the on-screen keyboard: return still adds a line and the Send button sends, since there's no Shift+Enter there.
+
 ## 1.9.1 (Dec 5, 2026)
 - Gray **Inactive** tag for advertisers whose Gold/Platinum subscription has lapsed: anyone the inbox has seen with Gold or Platinum before, or whose profile has advertiser-only details (incall/outcall), but who has no tier now.
 
