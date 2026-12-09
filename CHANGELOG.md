@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.10.0 (Dec 9, 2026)
+- **Emojis:** a row of favorites (flirty ones plus the most common) sits just above the reply box. Click one to put it where your cursor is.
+- **😀 More** opens an emoji drawer with Recent, Flirty, Faces, Hearts, Hands, Travel, Food and Other. Recent remembers the ones you use on this device. Esc or Close shuts it.
+
 ## 1.9.2 (Dec 9, 2026)
 - **Enter sends, Shift+Enter adds a new line** on every computer, including touchscreen laptops and tablets with a mouse or trackpad (before, a touchscreen made Enter add a line instead).
 - Phones with only the on-screen keyboard: return still adds a line and the Send button sends, since there's no Shift+Enter there.

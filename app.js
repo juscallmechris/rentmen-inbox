@@ -83,6 +83,18 @@
   #rmi .m.me .b{cursor:pointer}
   #rmi .ph{display:block;max-width:220px;max-height:300px;border-radius:12px;cursor:zoom-in}
   #rmi .m .b.pic{padding:4px;background:transparent}
+  #rmi form{flex-wrap:wrap}
+  #rmi form .emo{flex-basis:100%;display:flex;gap:2px;align-items:center;overflow-x:auto;scrollbar-width:none;margin:-4px 0 -2px}
+  #rmi form .emo::-webkit-scrollbar{display:none}
+  #rmi form .emo button,#rmi form .emod .g button{background:none;border:0;border-radius:8px;padding:2px 4px;font-size:21px;line-height:1.2;color:inherit;font-weight:400;flex:none;cursor:pointer}
+  #rmi form .emo button:hover,#rmi form .emod .g button:hover{background:var(--bub)}
+  #rmi form .emo .more{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--accent);border:1px solid var(--rule);padding:4px 10px;position:sticky;right:0;background:var(--panel)}
+  #rmi form .emod{flex-basis:100%;border:1px solid var(--rule);border-radius:12px;background:var(--bg);padding:8px;display:flex;flex-direction:column;gap:6px}
+  #rmi form .emod .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+  #rmi form .emod .tabs button{background:none;border:1px solid transparent;border-radius:999px;color:var(--muted);font-size:12.5px;font-weight:600;padding:3px 10px;flex:none}
+  #rmi form .emod .tabs button.on{border-color:var(--accent);color:var(--accent)}
+  #rmi form .emod .g{display:flex;flex-wrap:wrap;gap:2px;max-height:190px;overflow-y:auto}
+  #rmi form .emod .none{font-size:12.5px;color:var(--muted);padding:6px}
   #rmi form .att{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:10px;padding:0 12px;font-size:18px}
   #rmi .up{font-size:12.5px;color:var(--muted);padding:6px 20px 0}
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
@@ -404,7 +416,67 @@
   var att = el("button", "att", "📎"); att.type = "button"; att.title = "Send a photo"; att.setAttribute("aria-label", "Send a photo");
   var file = el("input"); file.type = "file"; file.accept = "image/jpeg,image/png"; file.hidden = true;
   att.onclick = function () { if (S.open && !S.sending) file.click(); };
-  form.append(att, box, send, file);
+  // ---------- emojis ----------
+  // A quick row of favorites above the reply box, and a drawer with more to pick from.
+  // Clicking one puts it where the cursor is; recently used ones are remembered on this device.
+  var EMO_QUICK = "😏 😘 😍 🥵 🔥 😈 🍆 🍑 💦 👅 💋 😉 😜 👀 😂 👍 🙏 😊 ❤️".split(" ");
+  var EMO_SETS = [
+    ["Recent", null],
+    ["Flirty", "😏 😘 😍 🥰 😻 🥵 🤤 😈 👿 🔥 💦 🍆 🍑 🍒 🍌 🌶️ 🥒 🌭 👅 💋 🫦 😉 😜 😛 🤭 🙈 🫣 👀 🤫 😳 🤩 💯 🛏️ 🚿 🛁 🧴 🍾 🥂 🍷 🎁 💸 💰 🔞 ⛓️ 👙 🩲 🍯 🌹"],
+    ["Faces", "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫡 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈"],
+    ["Hearts", "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 💌 💋 😍 🥰 😘 😻 🌹 💐"],
+    ["Hands", "👍 👎 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👋 🤚 🖐️ ✋ 🖖 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💪 🦵 🦶 👂 👃 🫦 👅 👀 🍑"],
+    ["Travel", "✈️ 🛫 🛬 🧳 🏨 🛎️ 🚕 🚗 🚆 🗺️ 📍 🌆 🌃 🏙️ 🌴 🏖️ ⛱️ 🌊 ☀️ 🌙 ⭐ 🌧️ ❄️ 🕐 ⏰ 📅 🏳️‍🌈"],
+    ["Food", "☕ 🍵 🍺 🍻 🍷 🥂 🍾 🍸 🍹 🥃 🍕 🍔 🌮 🍣 🍝 🥗 🍰 🎂 🍫 🍓 🍒 🍑 🍆 🍌 🍉 🍋 🥑 🌶️"],
+    ["Other", "✅ ❌ ❓ ❗ ‼️ ⚠️ 💯 🔥 ✨ 🎉 🎊 🎈 🎁 💤 💬 📱 📞 📸 💵 💸 💰 💳 🔒 🔑 🏠 🚪 🛏️ 🚿 🧼 💊 🏋️ 🧘 🎶 🎵 🎮 📺"]
+  ];
+  var EMO_KEY = "rmiEmojiRecent";
+  function emoRecent() { try { return JSON.parse(localStorage.getItem(EMO_KEY)) || []; } catch (e) { return []; } }
+  function emoInsert(ch) {
+    var a = box.selectionStart, b = box.selectionEnd;
+    if (a == null) { a = b = box.value.length; }
+    box.setRangeText(ch, a, b, "end");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    if (!phoneOnly) box.focus();
+    var r = emoRecent().filter(function (x) { return x !== ch; }); r.unshift(ch);
+    try { localStorage.setItem(EMO_KEY, JSON.stringify(r.slice(0, 32))); } catch (e) {}
+  }
+  function emoBtn(ch) {
+    var b = el("button", null, ch); b.type = "button"; b.title = ch; b.setAttribute("aria-label", "Insert " + ch);
+    // Keep the cursor in the reply box while clicking.
+    b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    b.onclick = function () { emoInsert(ch); };
+    return b;
+  }
+  var emo = el("div", "emo"), emod = el("div", "emod"), emoTabs = el("div", "tabs"), emoGrid = el("div", "g");
+  emo.setAttribute("aria-label", "Quick emojis");
+  EMO_QUICK.forEach(function (ch) { emo.append(emoBtn(ch)); });
+  var emoMore = el("button", "more", "😀 More"); emoMore.type = "button"; emoMore.title = "More emojis";
+  emoMore.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  emo.append(emoMore);
+  emod.hidden = true; emod.append(emoTabs, emoGrid);
+  var emoTab = 1;
+  function emoShow(i) {
+    emoTab = i;
+    Array.prototype.forEach.call(emoTabs.children, function (t, k) { t.className = k === i ? "on" : ""; });
+    emoGrid.textContent = "";
+    var list = EMO_SETS[i][1] ? EMO_SETS[i][1].split(" ") : emoRecent();
+    if (!list.length) emoGrid.append(el("div", "none", "Emojis you use will show up here."));
+    list.forEach(function (ch) { emoGrid.append(emoBtn(ch)); });
+  }
+  EMO_SETS.forEach(function (set, i) {
+    var t = el("button", null, set[0]); t.type = "button";
+    t.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    t.onclick = function () { emoShow(i); };
+    emoTabs.append(t);
+  });
+  emoMore.onclick = function () {
+    emod.hidden = !emod.hidden;
+    emoMore.textContent = emod.hidden ? "😀 More" : "Close";
+    if (!emod.hidden) emoShow(emoRecent().length ? 0 : emoTab);
+  };
+  box.addEventListener("keydown", function (e) { if (e.key === "Escape" && !emod.hidden) emoMore.click(); });
+  form.append(emo, emod, att, box, send, file);
   var up = el("div", "up"); up.hidden = true;
   main.append(head, flagbar, histbar, thread, err, up, form);
   root.append(side, main, rail);
