@@ -358,7 +358,7 @@
   var top = el("div", "top");
   var brand = el("div", "brand");
   var toSite = el("button", "sw", "Rentmen view"); toSite.type = "button"; toSite.title = "Show Rentmen's own messenger";
-  var pin = el("button", "pin", "📌"); pin.type = "button";
+  var pin = el("button", "pin", "⇤ Auto-hide"); pin.type = "button";
   brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"), pin, toSite);
   var row1 = el("div", "row");
   var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
@@ -378,11 +378,13 @@
   // Drawer (computers): once a conversation is open, the panel slides away to the left, leaving a
   // glowing bar. Hover (or click) the bar to slide it back. 📌 keeps the panel open instead.
   var rail = el("div", "rail", "›"); rail.title = "Show the inbox";
-  var pinned = false; try { pinned = localStorage.getItem("rmiPinned") === "1"; } catch (e) {}
+  // The panel stays open by default; "Auto-hide" is the opt-in. (Saved under a new name so the
+  // earlier default, which was auto-hide, doesn't carry over.)
+  var pinned = true; try { pinned = localStorage.getItem("rmiAutoHide") !== "1"; } catch (e) {}
   function setPin(v) {
-    pinned = v; pin.setAttribute("aria-pressed", v);
-    pin.title = v ? "Panel stays open. Click to let it slide away when you open a chat" : "Keep the panel open";
-    try { localStorage.setItem("rmiPinned", v ? "1" : "0"); } catch (e) {}
+    pinned = v; pin.setAttribute("aria-pressed", !v);
+    pin.title = v ? "Let the panel slide away to the left when you open a chat" : "Auto-hide is on. Click to keep the panel open";
+    try { localStorage.setItem("rmiAutoHide", v ? "0" : "1"); } catch (e) {}
     drawer();
   }
   function drawer() { root.classList.toggle("drawer", !!S.open && !pinned); if (pinned || !S.open) root.classList.remove("peek"); }

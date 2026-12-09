@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.10.3 (Dec 9, 2026)
+- Computers: the inbox panel now **stays open by default**. The **⇤ Auto-hide** button at the top of the panel turns on the slide-away drawer (replaces the 📌 pin, which worked the other way around).
+
 ## 1.10.2 (Dec 9, 2026)
 - **Unread chats stand out:** tinted background, a teal bar on the left, bold name and text, and a dot. Read chats are dimmer.
 - Unread now also counts messages that arrived since you last opened the chat in this inbox, even when Rentmen already treats them as read (for example because its own messenger in the background opened them). The first time it runs, everything already there counts as read.
