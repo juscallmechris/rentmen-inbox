@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.11.1 (Dec 9, 2026)
+- **✨ now polishes right in the reply box.** Type or paste your message, press ✨ (or Ctrl+Enter), and the cleaned-up version replaces it. **Undo** puts your original back. The separate panel on the right is gone.
+- The first time, a small bar above the reply box asks for your Anthropic API key. "Change API key" appears after each polish.
+
 ## 1.11.0 (Dec 9, 2026)
 - **✨ Polish:** a panel on the right of the inbox (computers) cleans up a message before you send it. Paste or type your draft (or tap "Take from reply box"), press **Polish** (or Ctrl+Enter), then **Use this** to drop the result into the reply box, or **Copy**.
   - Fixes typos, spelling, grammar and punctuation, and changes as little as possible.

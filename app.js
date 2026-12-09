@@ -37,29 +37,17 @@
   }
   @keyframes rmiGlow{50%{box-shadow:0 0 22px 4px color-mix(in srgb,var(--accent) 75%,transparent)}}
   @media (prefers-reduced-motion:reduce){#rmi .side{transition:none!important}#rmi .rail{animation:none!important}}
-  /* Grammar polish panel on the right */
-  #rmi.pol{grid-template-columns:var(--sw,340px) minmax(0,1fr) 320px}
-  #rmi .polish{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding:14px;border-left:1px solid var(--rule);background:var(--panel)}
-  #rmi .polish .ph2{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  #rmi .polish .ph2 b{font-size:15px}
-  #rmi .polish .x{border:0;background:none;color:var(--muted);font-size:18px;padding:0 4px}
-  #rmi .polish .hint{font-size:12.5px;color:var(--muted);margin:0}
-  #rmi .polish textarea{width:100%;resize:vertical;min-height:110px;font-size:14px}
-  #rmi .polish .acts{display:flex;gap:6px;flex-wrap:wrap}
-  #rmi .polish .acts button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:13px}
-  #rmi .polish .acts button.go{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:600}
-  #rmi .polish .acts button:disabled{opacity:.5;cursor:default}
-  #rmi .polish .out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bub);border-radius:12px;padding:9px 12px;min-height:40px}
-  #rmi .polish .perr{color:var(--warn);font-size:12.5px}
-  #rmi .polish .keyrow{display:flex;gap:6px}
-  #rmi .polish .keyrow input{flex:1}
-  #rmi .polish .lnk{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px;text-align:left}
-  #rmi .polish a{color:var(--accent)}
-  @media (min-width:761px){#rmi.drawer.pol{grid-template-columns:18px minmax(0,1fr) 320px}}
-  @media (max-width:1100px) and (min-width:761px){#rmi.pol{grid-template-columns:var(--sw,300px) minmax(0,1fr) 280px}}
-  @media (max-width:760px){#rmi .polish{position:fixed;left:0;right:0;bottom:0;max-height:75%;z-index:7;border-left:0;border-top:1px solid var(--rule);border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.25)}}
+  /* Grammar polish (✨ in the reply box) */
+  #rmi form .polbar{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+  #rmi form .polbar input{flex:1;min-width:180px;font-size:13px}
+  #rmi form .polbar button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:600}
+  #rmi form .polbar button.go{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+  #rmi form .polbar button.lnk{border:0;background:none;color:var(--accent);padding:0;font-weight:400}
+  #rmi form .polbar a{color:var(--accent)}
+  #rmi form .polbar .perr{color:var(--warn)}
+  #rmi form .polbtn.busy{animation:rmiPulse 1s ease-in-out infinite}
+  @keyframes rmiPulse{50%{opacity:.35}}
   #rmi form .polbtn{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:10px;padding:0 12px;font-size:16px}
-  #rmi form .polbtn[aria-pressed=true]{border-color:var(--accent)}
   #rmi .top{padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--rule)}
   #rmi .brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #rmi .brand b{font-size:16px}
@@ -498,43 +486,17 @@
     if (!emod.hidden) emoShow(emoRecent().length ? 0 : emoTab);
   };
   box.addEventListener("keydown", function (e) { if (e.key === "Escape" && !emod.hidden) emoMore.click(); });
-  var polbtn = el("button", "polbtn", "✨"); polbtn.type = "button"; polbtn.title = "Polish grammar"; polbtn.setAttribute("aria-label", "Polish grammar");
-  form.append(emo, emod, att, polbtn, box, send, file);
+  var polbtn = el("button", "polbtn", "✨"); polbtn.type = "button"; polbtn.title = "Polish: fix typos and grammar in your reply (Ctrl+Enter)"; polbtn.setAttribute("aria-label", "Polish my reply");
+  var polBar = el("div", "polbar"); polBar.hidden = true;
+  form.append(emo, emod, polBar, att, polbtn, box, send, file);
   var up = el("div", "up"); up.hidden = true;
   main.append(head, flagbar, histbar, thread, err, up, form);
   // ---------- grammar polish ----------
-  // Paste a draft, get back a cleaned-up version from Claude: typos and grammar fixed, same
-  // meaning, casual voice with slang and AAVE kept. The API key lives in the add-on's own
-  // storage on this device; the page only passes it along once when you save it.
-  var pol = el("aside", "polish"); pol.hidden = true; pol.setAttribute("aria-label", "Polish grammar");
-  var polHead = el("div", "ph2"), polX = el("button", "x", "×"); polX.type = "button"; polX.title = "Close"; polX.setAttribute("aria-label", "Close polish");
-  polHead.append(el("b", null, "✨ Polish"), polX);
-  var polHint = el("p", "hint", "Paste your message. You'll get it back with typos and grammar fixed, still in your voice.");
-  var polIn = el("textarea"); polIn.placeholder = "Paste or type your message here"; polIn.setAttribute("aria-label", "Message to polish");
-  var polActs = el("div", "acts");
-  var polGo = el("button", "go", "Polish"); polGo.type = "button";
-  var polGrab = el("button", null, "Take from reply box"); polGrab.type = "button";
-  polActs.append(polGo, polGrab);
-  var polErr = el("div", "perr"); polErr.hidden = true;
-  var polOut = el("div", "out"); polOut.hidden = true; polOut.setAttribute("aria-live", "polite");
-  var polActs2 = el("div", "acts"); polActs2.hidden = true;
-  var polUse = el("button", "go", "Use this"); polUse.type = "button"; polUse.title = "Put it in the reply box";
-  var polCopy = el("button", null, "Copy"); polCopy.type = "button";
-  polActs2.append(polUse, polCopy);
-  var polKeyBox = el("div"); polKeyBox.hidden = true;
-  var polKeyHint = el("p", "hint");
-  polKeyHint.append("Polish uses Claude and needs your own Anthropic API key (one time). Get one at ");
-  var polKeyLink = el("a", null, "console.anthropic.com"); polKeyLink.href = "https://console.anthropic.com/settings/keys"; polKeyLink.target = "_blank"; polKeyLink.rel = "noopener";
-  polKeyHint.append(polKeyLink, ". It stays on this device.");
-  var polKeyRow = el("div", "keyrow"), polKey = el("input"), polKeySave = el("button", "go", "Save");
-  polKey.type = "password"; polKey.placeholder = "sk-ant-..."; polKey.autocomplete = "off"; polKey.setAttribute("aria-label", "Anthropic API key");
-  polKeySave.type = "button";
-  var polKeyActs = el("div", "acts"); polKeyActs.append(polKeySave);
-  polKeyRow.append(polKey); polKeyBox.append(polKeyHint, polKeyRow, polKeyActs);
-  var polChange = el("button", "lnk", "Change API key"); polChange.type = "button"; polChange.hidden = true;
-  pol.append(polHead, polHint, polIn, polActs, polErr, polOut, polActs2, polKeyBox, polChange);
-
-  var polSeq = 0, polWait = {};
+  // ✨ next to the reply box sends what you wrote to Claude and puts back a cleaned-up version:
+  // typos and grammar fixed, same meaning, casual voice with slang and AAVE kept. Undo puts your
+  // original back. The API key lives in the add-on's own storage on this device; the page only
+  // passes it along once when you save it.
+  var polSeq = 0, polWait = {}, polBefore = null, polAfter = null;
   window.addEventListener("message", function (e) {
     if (e.source !== window || !e.data || e.data.rmi !== "pol-res") return;
     var f = polWait[e.data.id]; if (f) { delete polWait[e.data.id]; f(e.data.res || {}); }
@@ -548,51 +510,62 @@
       window.postMessage(msg, location.origin);
     });
   }
-  function polShowKey(show) { polKeyBox.hidden = !show; polChange.hidden = show; if (show) polKey.value = ""; }
-  function polSetErr(t) { polErr.textContent = t || ""; polErr.hidden = !t; }
-  function polOpen(v) {
-    pol.hidden = !v; root.classList.toggle("pol", v); polbtn.setAttribute("aria-pressed", v);
-    try { localStorage.setItem("rmiPolish", v ? "1" : "0"); } catch (e) {}
-    if (v) polAsk("polish-has").then(function (r) { polShowKey(!r.has); });
+  function polBtn(text, cls, fn) { var b = el("button", cls || null, text); b.type = "button"; b.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.onclick = fn; return b; }
+  function polHide() { polBar.hidden = true; polBar.textContent = ""; }
+  function polMsg(text, isErr) {
+    polBar.textContent = ""; polBar.hidden = false;
+    var m = el("span", isErr ? "perr" : null, text); polBar.append(m);
+    return polBar;
   }
-  polbtn.onclick = function () { polOpen(pol.hidden); if (!pol.hidden && !polIn.value && box.value.trim()) polIn.value = box.value; };
-  polX.onclick = function () { polOpen(false); };
-  polGrab.onclick = function () { polIn.value = box.value; polIn.focus(); };
-  polKeySave.onclick = function () {
-    var k = polKey.value.trim(); if (!k) return;
-    polKeySave.disabled = true;
-    polAsk("polish-key", { key: k }).then(function (r) { polKeySave.disabled = false; polKey.value = ""; polShowKey(!r.has); polSetErr(r.has ? "" : r.error); });
-  };
-  polKey.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); polKeySave.click(); } });
-  polChange.onclick = function () { polShowKey(true); polKey.focus(); };
+  // Ask for the key (first time, or when it was rejected).
+  function polKeyAsk(why) {
+    polBar.textContent = ""; polBar.hidden = false;
+    var t = el("span", why ? "perr" : null); 
+    t.append((why ? why + " " : "") + "✨ Polish uses Claude with your own Anthropic API key. Make one at ");
+    var a = el("a", null, "console.anthropic.com"); a.href = "https://console.anthropic.com/settings/keys"; a.target = "_blank"; a.rel = "noopener";
+    t.append(a, ", paste it here and Save. It stays on this device.");
+    var k = el("input"); k.type = "password"; k.placeholder = "sk-ant-api…"; k.autocomplete = "off"; k.setAttribute("aria-label", "Anthropic API key");
+    var save = polBtn("Save", "go", function () {
+      var v = k.value.trim(); if (!v) return k.focus();
+      save.disabled = true;
+      polAsk("polish-key", { key: v }).then(function (r) {
+        k.value = "";
+        if (r.has) { polMsg("Key saved. Press ✨ to polish your reply."); box.focus(); }
+        else { save.disabled = false; polMsg(r.error || "Couldn't save the key.", true); }
+      });
+    });
+    k.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); save.click(); } });
+    polBar.append(t, k, save, polBtn("Cancel", "lnk", polHide));
+    k.focus();
+  }
   function polRun() {
-    var t = polIn.value.trim(); if (!t || polGo.disabled) return;
-    polGo.disabled = true; polGo.textContent = "Polishing…"; polSetErr("");
+    var t = box.value.trim();
+    if (polbtn.disabled) return;
+    if (!t) { polMsg("Type or paste your message in the reply box, then press ✨."); box.focus(); return; }
+    polbtn.disabled = true; polbtn.classList.add("busy"); polMsg("Polishing…");
     polAsk("polish", { text: t }).then(function (r) {
-      polGo.disabled = false; polGo.textContent = "Polish";
-      if (r.ok) { polOut.textContent = r.text; polOut.hidden = false; polActs2.hidden = false; }
-      else { polSetErr(r.error || "Something went wrong."); if (r.needKey || r.badKey) polShowKey(true); }
+      polbtn.disabled = false; polbtn.classList.remove("busy");
+      if (r.needKey || r.badKey) return polKeyAsk(r.badKey ? r.error : "");
+      if (!r.ok) return polMsg(r.error || "Something went wrong.", true);
+      polBefore = box.value; polAfter = r.text;
+      box.value = r.text; box.dispatchEvent(new Event("input", { bubbles: true }));
+      polMsg(r.text === t ? "✨ Looks good already, nothing to change." : "✨ Polished.");
+      if (r.text !== t) polBar.append(polBtn("Undo", null, function () {
+        box.value = polBefore; box.dispatchEvent(new Event("input", { bubbles: true })); polBefore = null; polMsg("Back to what you wrote."); box.focus();
+      }));
+      polBar.append(polBtn("Change API key", "lnk", function () { polKeyAsk(""); }));
+      if (!phoneOnly) box.focus();
     });
   }
-  polGo.onclick = polRun;
-  polIn.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); polRun(); } });
-  polUse.onclick = function () {
-    box.value = polOut.textContent; box.dispatchEvent(new Event("input", { bubbles: true }));
-    if (window.matchMedia && window.matchMedia("(max-width:760px)").matches) polOpen(false);
-    box.focus();
-  };
-  polCopy.onclick = function () {
-    var t = polOut.textContent;
-    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { polCopy.textContent = "Copied"; setTimeout(function () { polCopy.textContent = "Copy"; }, 1500); }, function () {});
-  };
+  polbtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  polbtn.onclick = polRun;
+  // Ctrl+Enter (⌘+Enter on Mac) polishes too.
+  box.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); polRun(); } });
+  // Once you edit the polished text yourself, the note goes away.
+  box.addEventListener("input", function () { if (polAfter !== null && box.value !== polAfter && !polBar.querySelector("input")) { polAfter = null; polHide(); } });
+  form.addEventListener("submit", function () { polAfter = null; if (!polBar.querySelector("input")) polHide(); });
 
-  root.append(side, main, rail, pol);
-  // Open by default on computers; remembered after that.
-  (function () {
-    var v = null; try { v = localStorage.getItem("rmiPolish"); } catch (e) {}
-    var wide = window.matchMedia && window.matchMedia("(min-width:1000px)").matches;
-    if (v === "1" || (v === null && wide)) polOpen(true);
-  })();
+  root.append(side, main, rail);
   setPin(pinned);
   var sw = el("button", null, "Back to Inbox"); sw.id = "rmi-switch"; sw.type = "button"; sw.hidden = true;
   toSite.onclick = function () { root.hidden = true; sw.hidden = false; };
@@ -1090,7 +1063,7 @@
   } catch (e) {}
   box.placeholder = phoneOnly ? "Write a reply" : "Write a reply. Enter sends, Shift+Enter for a new line";
   box.addEventListener("keydown", function (e) {
-    if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) {
+    if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && e.keyCode !== 229) {
       // Phones: only a hardware keyboard's Enter sends; the on-screen return key keeps adding lines.
       if (phoneOnly) return;
       e.preventDefault(); form.requestSubmit();
