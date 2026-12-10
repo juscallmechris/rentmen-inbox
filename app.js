@@ -67,6 +67,10 @@
   #rmi .c .t{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
   #rmi .c .l{font-size:12px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #rmi .c .p{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rmi .c .p.hit{color:var(--fg)}
+  #rmi .c .p mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+  #rmi .sstat{font-size:12px;color:var(--muted);padding:6px 14px;border-bottom:1px solid var(--rule)}
+  #rmi .m .b.hit{outline:2px solid var(--accent);outline-offset:2px}
   #rmi .c .n{font-weight:500}
   #rmi .c.unread .n{font-weight:700}
   #rmi .c.unread .p{color:var(--fg);font-weight:600}
@@ -581,7 +585,7 @@
   form.hidden = true;
   thread.append(el("div", "empty", "Connecting to Rentmen…"));
 
-  q.oninput = function () { S.filter = q.value.trim().toLowerCase(); renderList(); };
+  q.oninput = function () { S.filter = q.value.trim().toLowerCase(); renderList(); idxRun(); };
   city.onchange = function () { S.city = city.value; renderList(); };
   unread.onclick = function () { S.unreadOnly = !S.unreadOnly; unread.setAttribute("aria-pressed", S.unreadOnly); renderList(); };
   needs.onclick = function () { S.replyOnly = !S.replyOnly; needs.setAttribute("aria-pressed", S.replyOnly); renderList(); };
@@ -655,14 +659,75 @@
   }
   // They sent the last message when its author is the other person in the conversation.
   function theirsLast(c) { var lm = c.last_message; return !!(lm && c.user && String(lm.user_id) === String(c.user.user_id)); }
+  // ---------- message search ----------
+  // The search box also looks through what was said. The first search loads each conversation
+  // from the last DAYS days (one at a time, gently); after that only new messages are fetched.
+  // The text is kept on this device only.
+  var IKEY = "rmiMsgIndex", IDX = lsJ(IKEY), idxBusy = false, idxDone = 0, idxTotal = 0, idxSaveT = 0;
+  function idxSave() { clearTimeout(idxSaveT); idxSaveT = setTimeout(function () { lsW(IKEY, IDX); }, 1500); }
+  // Add messages to a conversation's index, keeping the last DAYS days.
+  function idxAdd(c, msgs, lastId) {
+    var id = String(c.conversation_id), e = IDX[id] || (IDX[id] = { m: {}, last: "" }), cut = Date.now() - DAYS * DAY;
+    msgs.forEach(function (m) {
+      var t = ts(m.time); if (t < cut) return;
+      var tx = String(m.type_id) === "1" || m.type_id == null ? text(m) : "";
+      if (tx) e.m[m.message_id] = [t, tx];
+    });
+    Object.keys(e.m).forEach(function (k) { if (e.m[k][0] < cut) delete e.m[k]; });
+    if (lastId != null) e.last = String(lastId);
+    idxSave();
+  }
+  function idxFresh(c) { var e = IDX[String(c.conversation_id)], lm = c.last_message; return !!e && (!lm || e.last === String(lm.message_id)); }
+  function idxLoad(c) {
+    var lm = c.last_message || {}, cut = Date.now() - DAYS * DAY, known = IDX[String(c.conversation_id)];
+    function page(p) {
+      return fetchPage(c, p).then(function (r) {
+        var ms = r.messages || [];
+        idxAdd(c, ms, null);
+        var oldest = ms.reduce(function (a, m) { return Math.min(a, ts(m.time)); }, Infinity);
+        // Stop at messages older than DAYS days, at what's already indexed, or after 10 pages.
+        var hasKnown = known && ms.some(function (m) { return known.m[m.message_id]; });
+        if (r.pagination && r.pagination.next && oldest > cut && !hasKnown && p < 10) return sleep(350).then(function () { return page(p + 1); });
+      });
+    }
+    return page(1).then(function () { idxAdd(c, [], lm.message_id); });
+  }
+  function idxRun() {
+    if (idxBusy || !S.filter || S.filter.length < 2) return;
+    var todo = S.convs.filter(function (c) { return !idxFresh(c); });
+    if (!todo.length) return;
+    idxBusy = true; idxDone = 0; idxTotal = todo.length; renderList();
+    (function next() {
+      if (!todo.length) { idxBusy = false; renderList(); return; }
+      var c = todo.shift();
+      idxLoad(c).catch(function () {}).then(function () { idxDone++; if (S.filter) renderList(); return sleep(300); }).then(next);
+    })();
+  }
+  // The newest message in a conversation that contains the search text.
+  function idxHit(c, q) {
+    var e = IDX[String(c.conversation_id)]; if (!e || !q) return null;
+    var best = null;
+    Object.keys(e.m).forEach(function (k) { var v = e.m[k]; if (v[1].toLowerCase().indexOf(q) >= 0 && (!best || v[0] > best[0])) best = v; });
+    return best;
+  }
+  function hitLine(tx, q) {
+    var i = tx.toLowerCase().indexOf(q), start = Math.max(0, i - 30);
+    var span = el("span", "p hit");
+    span.append((start ? "…" : "") + tx.slice(start, i).replace(/\s+/g, " "));
+    span.append(el("mark", null, tx.slice(i, i + q.length)));
+    span.append(tx.slice(i + q.length, i + q.length + 80).replace(/\s+/g, " "));
+    return span;
+  }
+
   function renderList() {
     list.textContent = "";
+    if (S.filter && S.filter.length >= 2) list.append(el("div", "sstat", idxBusy ? "Searching messages… " + idxDone + " of " + idxTotal + " chats checked" : "Searched names, cities and messages from the last " + DAYS + " days"));
     var shown = (S.flagOnly ? flaggedConvs() : S.convs).filter(function (c) {
       var n = c.user.username, l = loc(n), f = flagOf(c);
       if (S.unreadOnly && !isUnread(c)) return false;
       if (S.replyOnly && !theirsLast(c)) return false;
       if (S.city && l !== S.city && !(f && f.city === S.city)) return false;
-      if (S.filter && [n, l, f ? f.city : "", f ? f.note : ""].join("\n").toLowerCase().indexOf(S.filter) < 0) return false;
+      if (S.filter && [n, l, f ? f.city : "", f ? f.note : ""].join("\n").toLowerCase().indexOf(S.filter) < 0 && !idxHit(c, S.filter)) return false;
       return true;
     });
     shown.forEach(function (c) {
@@ -677,7 +742,8 @@
       if (theirs) nm.append(el("span", "rt", "Reply"));
       var stc = chatOf(c), cs = el("span", "cs", stc && stc.total ? stc.total + " msgs" : "");
       if (stc && stc.total) cs.title = chatText(stc);
-      b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), cs, el("span", "p", who + (text(lm) || "")));
+      var hit = S.filter && S.filter.length >= 2 ? idxHit(c, S.filter) : null;
+      b.append(nm, el("span", "t", ago(ts(c.time))), el("span", "l", loc(c.user.username) || " "), cs, hit ? hitLine(hit[1], S.filter) : el("span", "p", who + (text(lm) || "")));
       var f = flagOf(c);
       if (f) b.append(el("span", "fl", "⭐ " + ([f.city, f.note].filter(Boolean).join(" · ") || "Saved")));
       b.onclick = function () { openConv(c); };
@@ -785,6 +851,7 @@
     thread.textContent = "";
     var seen = {}, msgs = S.msgs.filter(function (m) { if (seen[m.message_id]) return false; seen[m.message_id] = 1; return true; })
       .sort(function (a, b) { return ts(a.time) - ts(b.time); });
+    if (S.open) idxAdd(S.open, msgs, null);
     S.msgs = msgs;
     if (S.hasOlder) {
       var ob = el("button", "older", "Load older messages"); ob.type = "button";
@@ -813,6 +880,7 @@
         img.onerror = function () { bub.className = "b"; bub.textContent = "[Photo no longer available]"; };
         link.append(img); bub.append(link);
       } else bub = el("div", "b", String(m.type_id) === "3" ? "[Photo no longer available]" : (text(m) || "[no text]"));
+      if (S.filter && S.filter.length >= 2 && bub.textContent.toLowerCase().indexOf(S.filter) >= 0) bub.classList.add("hit");
       w.append(bub, el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
       bub.title = "Tap for options";
       bub.onclick = function (e) {

@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.12.0 (Dec 9, 2026)
+- **Search finds words in messages**, not just names and cities. Type at least 2 letters and the list shows every chat from the last 30 days where that word was said, with the matching line highlighted under the name. Opening the chat outlines the matching messages.
+- The first search loads each conversation once (a line above the list shows the progress); after that only new messages are fetched, so later searches are instant. The message text is kept on this device only.
+
 ## 1.11.4 (Dec 9, 2026)
 - ✨ Polish now reads the **last 10 text messages** of the open chat along with your draft, so it knows what you're replying to and can pick the right missing word or punctuation. Only your draft is changed. Those recent messages (yours and theirs) are sent to Claude with each polish; this is always on.
 
