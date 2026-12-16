@@ -10,6 +10,8 @@
 // @grant        GM.setValue
 // @connect      rent.men
 // @connect      api.anthropic.com
+// @updateURL    https://raw.githubusercontent.com/juscallmechris/rentmen-inbox/main/dist/rentmen-inbox.meta.js
+// @downloadURL  https://raw.githubusercontent.com/juscallmechris/rentmen-inbox/main/dist/rentmen-inbox.user.js
 // ==/UserScript==
 
 (function () {
