@@ -20,6 +20,7 @@ own requests to read and send messages.
 - Pasted text keeps its line and paragraph breaks, in the inbox and in Rentmen's own message box
 - Send someone your old chat history as images (📜 History)
 - View and send photos; unsend your own messages
+- Opens straight to a conversation from a link (`#rmi-open=<conversation id>|<user id>|<username>`), used by the Rentmen Archive's Message button
 - Replies alert the other person the same way Rentmen's own messenger does
 - Optional phone alerts via ntfy, switched on only on the device that should send them
 
