@@ -1203,9 +1203,25 @@
     setTimeout(check, 8000);
   })();
 
+  // ---------- opening a conversation from a link ----------
+  // The Rentmen Archive's "Message" button opens appwebchat.rent.men/#rmi-open=<conversation id>|<user id>|<username>.
+  function openFromLink() {
+    var m = /[#&]rmi-open=([^&]+)/.exec(location.hash || "");
+    if (!m) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    var parts = decodeURIComponent(m[1]).split("|"), cid = parts[0], uid = parts[1] || "", name = parts.slice(2).join("|");
+    if (!/^\d+$/.test(cid)) return;
+    root.hidden = false; sw.hidden = true;
+    var c = S.convs.filter(function (x) { return String(x.conversation_id) === cid; })[0] ||
+      { conversation_id: +cid, user: { username: name || "Conversation", user_id: uid }, time: 0, last_message: null, total_unread: 0 };
+    openConv(c);
+  }
+  window.addEventListener("hashchange", function () { if (ready()) openFromLink(); });
+
   // ---------- start ----------
   (function wait(n) {
     if (ready()) {
+      openFromLink();
       loadList(true).catch(function (e) { thread.textContent = ""; thread.append(el("div", "empty", "Couldn't load your inbox: " + e.message)); });
       setInterval(function () { if (!root.hidden && !document.hidden) { loadList(false).then(refreshOpen).catch(function () {}); } }, POLL_MS);
       return;
