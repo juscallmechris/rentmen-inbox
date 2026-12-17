@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.13.1 (Dec 17, 2026)
+- **Automatic updates on iPhone.** The userscript now has update links to this repository, so the Userscripts app (or Tampermonkey) picks up each new version without saving the file again. The published build has an empty locations list; your saved cities stay on your device.
+
 ## 1.13.0 (Dec 17, 2026)
 - **Open a chat from the Rentmen Archive.** The archive's "Message" button opens Rentmen with the inbox already showing that person's conversation, ready to reply. Works for any past conversation, not just the last 30 days.
 

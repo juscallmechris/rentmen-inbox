@@ -2,3 +2,5 @@
 locations.real.json
 *.user.js
 *.zip
+# ...except the public iPhone build (empty locations list), which phones update from
+!dist/rentmen-inbox.user.js

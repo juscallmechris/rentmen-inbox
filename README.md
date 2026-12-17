@@ -6,7 +6,10 @@ own requests to read and send messages.
 
 - **Computers (Chrome or Edge):** load this folder at `chrome://extensions` → Developer mode → Load unpacked.
   `tools/build_chrome_zip.py` makes `Rentmen Inbox.zip`, which holds one `Rentmen Inbox` folder, so extracting it over the old one replaces it.
-- **iPhone (Safari):** build `rentmen-inbox.user.js` with `tools/build_userscript.py` and install it with the free Userscripts app.
+- **iPhone (Safari):** with the free Userscripts app turned on, open
+  https://raw.githubusercontent.com/juscallmechris/rentmen-inbox/main/dist/rentmen-inbox.user.js
+  in Safari and tap the install prompt. New versions then arrive on their own (the Userscripts popup lists them under updates).
+  `python3 tools/build_userscript.py --dist` rebuilds `dist/` from these files.
 
 ## Features
 - Last 30 days of conversations, newest first, with each person's profile city
