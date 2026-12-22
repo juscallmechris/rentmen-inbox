@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rentmen Inbox
 // @description  A cleaner inbox for Rentmen messages: last 30 days, each person's city, quick replies.
-// @version      1.13.2
+// @version      1.13.3
 // @match        https://appwebchat.rent.men/*
 // @run-at       document-start
 // @inject-into  content

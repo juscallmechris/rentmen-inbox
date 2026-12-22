@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rentmen Inbox
 // @description  A cleaner inbox for Rentmen messages: last 30 days, each person's city, quick replies.
-// @version      1.13.2
+// @version      1.13.3
 // @match        https://appwebchat.rent.men/*
 // @run-at       document-start
 // @inject-into  content
@@ -95,7 +95,7 @@
       "How to polish:",
       "- Fix typos, misspellings, wrong words, punctuation and capitalization so it is easy to read.",
       "- Fill in words the user left out by accident: missing helper verbs, pronouns, articles and prepositions that make a sentence read as broken or confusing. Work out what the user meant from the rest of the message and the tone, then add the word that fits that meaning. For example, in a teasing message \"Yea, but what you like. You ain't tryna be dominated by a nice guy, are you?\" the first line means \"Yeah, but that's what you like.\" (a teasing statement, not a question). Other examples: \"I be there in hour\" becomes \"I'll be there in an hour\", \"you want come over\" becomes \"you want to come over?\". Read every sentence on its own and check that nothing is missing.",
-      "- Short replies are fine to send as they are. But when <recent_chat> shows what the user is answering and the reply is so clipped it could be misread, fill in the implied words so it reads as a clear, natural sentence. For example, if they asked \"When are you coming back to Chicago??\" and the draft is \"Yeah, end of the week.\", return \"Yeah, I'll be back at the end of the week.\". Keep it short and in the user's voice.",
+      "- Short replies and fragments are fine; keep them short. Don't add a subject or verb the user left out on purpose. Do add the small words a fragment is missing, like a preposition or article. For example, answering \"When are you coming back to Chicago??\" with \"Yeah, end of the week.\" becomes \"Yeah, at the end of the week.\" (not \"I'll be back at the end of the week\").",
       "- Assume the draft answers their most recent message, unless it clearly answers something earlier.",
       "- Don't turn a statement into a question (or the other way round) unless the words and context clearly make it one.",
       "- Keep the user's meaning, details, emojis and line breaks. Don't add new ideas or rewrite sentences that already read fine.",

@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.13.3 (Dec 21, 2026)
+- ✨ Polish keeps short replies short: it adds only the small missing words, like "at" or "the", instead of filling in a whole sentence. "Yeah, end of the week." becomes "Yeah, at the end of the week."
+
 ## 1.13.2 (Dec 21, 2026)
 - ✨ Polish uses the chat to fill in clipped replies: answering "When are you coming back to Chicago??" with "Yeah, end of the week." becomes "Yeah, I'll be back at the end of the week."
 - Fixed: Polish (and message search) only counted messages Rentmen marks as type 1 as text, so the recent chat could be left out. Now every message that isn't a call, photo, video, GIF or map pin counts.
