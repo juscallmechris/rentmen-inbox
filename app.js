@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var APP_VERSION = "1.13.4";  // keep in step with manifest.json (the build scripts check)
+  var APP_VERSION = "1.14.0";  // keep in step with manifest.json (the build scripts check)
   var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, prem: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
@@ -71,6 +71,10 @@
   #rmi .c .p.hit{color:var(--fg)}
   #rmi .c .p mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
   #rmi .sstat{font-size:12px;color:var(--muted);padding:6px 14px;border-bottom:1px solid var(--rule)}
+  #rmi .sstat .lnk{border:0;background:none;color:var(--accent);padding:0;font-size:12px;text-decoration:underline}
+  #rmi .flagbar.arc input{flex:1;min-width:220px}
+  #rmi .flagbar.arc button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:8px;padding:5px 12px;font-size:13px}
+  #rmi .flagbar.arc button.go{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:600}
   #rmi .m .b.hit{outline:2px solid var(--accent);outline-offset:2px}
   #rmi .c .n{font-weight:500}
   #rmi .c.unread .n{font-weight:700}
@@ -375,7 +379,7 @@
   var ver = el("small", null, "Last " + DAYS + " days · v" + APP_VERSION); ver.title = "Rentmen Inbox version " + APP_VERSION;
   brand.append(el("b", null, "Inbox"), ver, pin, toSite);
   var row1 = el("div", "row");
-  var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
+  var q = el("input"); q.type = "search"; q.placeholder = "Search names, cities or messages"; q.setAttribute("aria-label", "Search names, cities or messages");
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");
   var needs = el("button", "tog", "Needs reply"); needs.type = "button"; needs.setAttribute("aria-pressed", "false");
   needs.title = "Conversations where they messaged last";
@@ -427,6 +431,7 @@
   })();
   var flagbar = el("div", "flagbar"); flagbar.hidden = true;
   var histbar = el("div", "flagbar hist"); histbar.hidden = true;
+  var arcbar = el("div", "flagbar arc"); arcbar.hidden = true;
   var head = el("div", "head"), thread = el("div", "thread"), err = el("div", "err");
   var form = el("form"), box = el("textarea"), send = el("button", null, "Send");
   box.rows = 2; box.placeholder = "Write a reply. Enter sends, Shift+Enter for a new line"; box.setAttribute("aria-label", "Reply");
@@ -498,7 +503,7 @@
   var polBar = el("div", "polbar"); polBar.hidden = true;
   form.append(emo, emod, polBar, att, polbtn, box, send, file);
   var up = el("div", "up"); up.hidden = true;
-  main.append(head, flagbar, histbar, thread, err, up, form);
+  main.append(head, flagbar, histbar, arcbar, thread, err, up, form);
   // ---------- grammar polish ----------
   // ✨ next to the reply box sends what you wrote to Claude and puts back a cleaned-up version:
   // typos and grammar fixed, same meaning, casual voice with slang and AAVE kept. Undo puts your
@@ -663,6 +668,35 @@
   }
   // They sent the last message when its author is the other person in the conversation.
   function theirsLast(c) { var lm = c.last_message; return !!(lm && c.user && String(lm.user_id) === String(c.user.user_id)); }
+  // ---------- Rentmen Archive ----------
+  // The archive is the user's own claude.ai page with their whole message history. Its link is
+  // private, so it's pasted once and kept on this device, never in this code.
+  var AKEY_ARC = "rmiArchiveURL";
+  function archiveURL() { try { return localStorage.getItem(AKEY_ARC) || ""; } catch (e) { return ""; } }
+  function openArchive(hash) {
+    var u = archiveURL();
+    if (!u) return askArchive(hash);
+    arcbar.hidden = true;
+    var a = document.createElement("a"); a.href = u.replace(/#.*$/, "") + (hash || ""); a.target = "_blank"; a.rel = "noopener"; a.click();
+  }
+  function askArchive(hash) {
+    arcbar.textContent = ""; arcbar.hidden = false;
+    var inp = el("input"); inp.type = "url"; inp.placeholder = "https://claude.ai/artifact/…"; inp.setAttribute("aria-label", "Rentmen Archive link");
+    inp.value = archiveURL();
+    var save = el("button", "go", "Save and open"); save.type = "button";
+    var cancel = el("button", null, "Cancel"); cancel.type = "button"; cancel.onclick = function () { arcbar.hidden = true; };
+    save.onclick = function () {
+      var v = inp.value.trim();
+      if (!/^https:\/\/claude\.ai\/(artifact|public\/artifacts)\//.test(v)) { inp.focus(); inp.setCustomValidity("Paste the link to your Rentmen Archive on claude.ai"); inp.reportValidity(); return; }
+      try { localStorage.setItem(AKEY_ARC, v.replace(/#.*$/, "")); } catch (e) {}
+      openArchive(hash);
+    };
+    inp.addEventListener("input", function () { inp.setCustomValidity(""); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); save.click(); } });
+    arcbar.append(el("span", null, "Paste the link to your Rentmen Archive once (it stays on this device):"), inp, save, cancel);
+    inp.focus();
+  }
+
   // ---------- message search ----------
   // The search box also looks through what was said. The first search loads each conversation
   // from the last DAYS days (one at a time, gently); after that only new messages are fetched.
@@ -725,7 +759,11 @@
 
   function renderList() {
     list.textContent = "";
-    if (S.filter && S.filter.length >= 2) list.append(el("div", "sstat", idxBusy ? "Searching messages… " + idxDone + " of " + idxTotal + " chats checked" : "Searched names, cities and messages from the last " + DAYS + " days"));
+    if (S.filter && S.filter.length >= 2) {
+      var st = el("div", "sstat", idxBusy ? "Searching messages… " + idxDone + " of " + idxTotal + " chats checked. " : "Searched names, cities and messages from the last " + DAYS + " days. ");
+      var older = el("button", "lnk", "Search older messages in the Archive"); older.type = "button"; older.onclick = function () { openArchive(""); };
+      st.append(older); list.append(st);
+    }
     var shown = (S.flagOnly ? flaggedConvs() : S.convs).filter(function (c) {
       var n = c.user.username, l = loc(n), f = flagOf(c);
       if (S.unreadOnly && !isUnread(c)) return false;
@@ -772,7 +810,9 @@
     var hb = el("button", "fb", "📜 History"); hb.type = "button"; hb.title = "Send them your old chat history as images";
     hb.onclick = function () { if (histbar.hidden) showHistory(); else histbar.hidden = true; };
     var spacer = el("span", "sp");
-    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), spacer, fb, hb);
+    var ab = el("button", "fb", "📚 Full history"); ab.type = "button"; ab.title = "Open this person in your Rentmen Archive (every message, not just 30 days)";
+    var cid = S.open.conversation_id; ab.onclick = function () { openArchive("#c-" + cid); };
+    head.append(back, h2, el("span", "sub", loc(n) || "No location listed"), spacer, fb, hb, ab);
     var sig = [], j = joined(S.open.user), exact = !!joinedExact(S.open.user), ot = onlineText(S.open.user), ct = chatText(chatOf(S.open));
     if (ot) sig.push(ot.charAt(0).toUpperCase() + ot.slice(1));
     if (j) sig.push(exact ? (isNew(S.open.user) ? "New account: member since " + shortDate(j) : "Member since " + shortDate(j))

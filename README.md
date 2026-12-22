@@ -13,7 +13,8 @@ own requests to read and send messages.
 
 ## Features
 - Last 30 days of conversations, newest first, with each person's profile city
-- Search by name, city or anything said in the last 30 days of messages, city filter, Unread and Needs reply filters
+- Search by name, city or anything said in the last 30 days of messages
+- 📚 Full history opens a person in your Rentmen Archive (link pasted once, kept on your device), city filter, Unread and Needs reply filters
 - Bold unread rows, "You:" for your last message, "Reply" tag when they messaged last
 - Save messages for later with a follow-up city and note; ⭐ Saved filter (saves stay on each device)
 - Premium badge, new-account tag, online history and chat length, to judge who's serious

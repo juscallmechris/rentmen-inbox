@@ -5,6 +5,11 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.14.0 (Dec 21, 2026)
+- **Connected to your Rentmen Archive.** Each conversation has a **📚 Full history** button that opens the archive straight to that person, with every message, not just the last 30 days. While searching, "Search older messages in the Archive" opens it too.
+- The first time, paste your archive's link once; it's kept on this device only and is never in this code.
+- The search box now says "Search names, cities or messages".
+
 ## 1.13.4 (Dec 21, 2026)
 - The version number shows at the top of the inbox, next to "Last 30 days" (for example "v1.13.4"), so you can tell which version is running.
 
