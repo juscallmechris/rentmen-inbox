@@ -168,6 +168,8 @@
       var v = ENT[e.toLowerCase()]; return v != null ? v : all;
     });
   }
+  // A plain text message (not a call, photo, video, GIF or map pin).
+  function isText(m) { return ["2", "3", "4", "5", "7"].indexOf(String(m.type_id)) < 0; }
   function text(m) {
     var t = String(m.type_id);
     if (t === "2") return "[Call]"; if (t === "3") return "[Photo]"; if (t === "4") return "[Video]"; if (t === "7") return "[GIF]";
@@ -545,7 +547,7 @@
   // The last few text messages of the open chat, so Claude knows what you're replying to.
   function polContext() {
     if (!S.open || !S.msgs) return [];
-    return S.msgs.filter(function (m) { return String(m.type_id) === "1" || m.type_id == null; }).slice(-10).map(function (m) {
+    return S.msgs.filter(function (m) { return isText(m); }).slice(-10).map(function (m) {
       return { me: S.me != null && String(m.user_id) === String(S.me), text: text(m).slice(0, 1000) };
     });
   }
@@ -670,7 +672,7 @@
     var id = String(c.conversation_id), e = IDX[id] || (IDX[id] = { m: {}, last: "" }), cut = Date.now() - DAYS * DAY;
     msgs.forEach(function (m) {
       var t = ts(m.time); if (t < cut) return;
-      var tx = String(m.type_id) === "1" || m.type_id == null ? text(m) : "";
+      var tx = isText(m) ? text(m) : "";
       if (tx) e.m[m.message_id] = [t, tx];
     });
     Object.keys(e.m).forEach(function (k) { if (e.m[k][0] < cut) delete e.m[k]; });
