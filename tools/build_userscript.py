@@ -31,9 +31,17 @@ def build(version, seed_path=None):
     out = out.replace("POLISH_JS", polish.replace("\n", "\n  "), 1)
     return out
 
+def check_version(root, version):
+    import re
+    app = open(os.path.join(root, "app.js"), encoding="utf-8").read()
+    m = re.search(r'var APP_VERSION = "([^"]+)"', app)
+    if not m or m.group(1) != version:
+        sys.exit("app.js APP_VERSION (%s) doesn't match manifest.json (%s)" % (m and m.group(1), version))
+
 def main():
     if sys.argv[1:2] == ["--dist"]:
         version = json.load(open(os.path.join(ROOT, "manifest.json"), encoding="utf-8"))["version"]
+        check_version(ROOT, version)
         out = build(version)
         dist = os.path.join(ROOT, "dist")
         os.makedirs(dist, exist_ok=True)

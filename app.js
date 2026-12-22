@@ -7,6 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
+  var APP_VERSION = "1.13.4";  // keep in step with manifest.json (the build scripts check)
   var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, prem: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
@@ -371,7 +372,8 @@
   var brand = el("div", "brand");
   var toSite = el("button", "sw", "Rentmen view"); toSite.type = "button"; toSite.title = "Show Rentmen's own messenger";
   var pin = el("button", "pin", "⇤ Auto-hide"); pin.type = "button";
-  brand.append(el("b", null, "Inbox"), el("small", null, "Last " + DAYS + " days"), pin, toSite);
+  var ver = el("small", null, "Last " + DAYS + " days · v" + APP_VERSION); ver.title = "Rentmen Inbox version " + APP_VERSION;
+  brand.append(el("b", null, "Inbox"), ver, pin, toSite);
   var row1 = el("div", "row");
   var q = el("input"); q.type = "search"; q.placeholder = "Search name or city"; q.setAttribute("aria-label", "Search name or city");
   var unread = el("button", "tog", "Unread"); unread.type = "button"; unread.setAttribute("aria-pressed", "false");

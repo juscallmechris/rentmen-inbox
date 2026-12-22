@@ -8,8 +8,17 @@ import os, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["manifest.json", "app.js", "hook.js", "bridge.js", "background.js", "polish.js", "locations.json"]
 
+def check_version(root, version):
+    import re
+    app = open(os.path.join(root, "app.js"), encoding="utf-8").read()
+    m = re.search(r'var APP_VERSION = "([^"]+)"', app)
+    if not m or m.group(1) != version:
+        sys.exit("app.js APP_VERSION (%s) doesn't match manifest.json (%s)" % (m and m.group(1), version))
+
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
+    import json
+    check_version(ROOT, json.load(open(os.path.join(ROOT, "manifest.json"), encoding="utf-8"))["version"])
     path = os.path.join(out_dir, "Rentmen Inbox.zip")
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for f in FILES:

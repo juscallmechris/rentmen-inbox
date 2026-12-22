@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.13.4 (Dec 21, 2026)
+- The version number shows at the top of the inbox, next to "Last 30 days" (for example "v1.13.4"), so you can tell which version is running.
+
 ## 1.13.3 (Dec 21, 2026)
 - ✨ Polish keeps short replies short: it adds only the small missing words, like "at" or "the", instead of filling in a whole sentence. "Yeah, end of the week." becomes "Yeah, at the end of the week."
 
