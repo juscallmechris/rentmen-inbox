@@ -39,6 +39,10 @@
         "video,object,embed,iframe" + KEEP_FRAMES + "{opacity:0!important}" +
         "*,*::before,*::after{background-image:none!important}";
     
+      // A site's security policy can block added <style> tags; it can't block this second copy.
+      var sheet = null;
+      try { sheet = new CSSStyleSheet(); sheet.replaceSync(style.textContent); } catch (e) { sheet = null; }
+    
       var host = document.createElement("div");
       host.style.cssText = "all:initial;position:fixed;z-index:2147483647;" +
         "left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px))";
@@ -54,12 +58,16 @@
         shown = show;
         shownAt = place();
         style.media = show ? "not all" : "all";
+        if (sheet) sheet.disabled = show;
         button.textContent = show ? "Hide photos" : "Show photos";
       }
       function cover() { if (shown) set(false); }
       function attach() {
         var root = document.documentElement;
         if (!root) return; // very early: the observer below calls again once the page has a root
+        try {
+          if (sheet && document.adoptedStyleSheets.indexOf(sheet) < 0) document.adoptedStyleSheets = [].concat(Array.from(document.adoptedStyleSheets), sheet);
+        } catch (e) { sheet = null; }
         if (style.parentNode !== root) root.appendChild(style);
         if (host.parentNode !== root) root.appendChild(host);
       }
