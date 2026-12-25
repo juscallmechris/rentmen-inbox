@@ -29,6 +29,8 @@ def build(version, seed_path=None):
     polish = open(os.path.join(ROOT, "polish.js"), encoding="utf-8").read()
     out = t.replace("VERSION", version, 1).replace("PAGE_CODE", json.dumps(page), 1).replace("SEED_JSON", seed, 1)
     out = out.replace("POLISH_JS", polish.replace("\n", "\n  "), 1)
+    discreet = open(os.path.join(ROOT, "discreet.js"), encoding="utf-8").read()
+    out = out.replace("DISCREET_JS", discreet.replace("\n", "\n    "), 1)
     return out
 
 def check_version(root, version):

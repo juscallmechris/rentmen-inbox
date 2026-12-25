@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Rentmen Inbox",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "description": "A cleaner, faster inbox for your Rentmen messages: last 30 days, each person's city, and quick replies.",
   "permissions": ["storage"],
   "host_permissions": ["https://rent.men/*", "https://api.anthropic.com/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
+    { "matches": ["https://rent.men/*", "https://*.rent.men/*"], "exclude_matches": ["https://appwebchat.rent.men/*", "https://chatmedia.rent.men/*"], "js": ["discreet.js"], "run_at": "document_start" },
     { "matches": ["https://appwebchat.rent.men/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" },
     { "matches": ["https://appwebchat.rent.men/*"], "js": ["bridge.js"], "run_at": "document_idle" },
     { "matches": ["https://appwebchat.rent.men/*"], "js": ["app.js"], "run_at": "document_idle", "world": "MAIN" }

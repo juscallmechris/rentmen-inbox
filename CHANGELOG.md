@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.15.0 (Dec 23, 2026)
+- **Discreet main site.** On rent.men itself (the grid and profiles, not the messenger), photos and videos are plain gray tiles from the moment the page loads. Names and other text stay.
+- A **Show photos** button in the bottom-left corner shows them for the page you're on. They're covered again when you go to another page, press Back, switch apps or tabs, or lock the phone.
+
 ## 1.14.0 (Dec 21, 2026)
 - **Connected to your Rentmen Archive.** Each conversation has a **📚 Full history** button that opens the archive straight to that person, with every message, not just the last 30 days. While searching, "Search older messages in the Archive" opens it too.
 - The first time, paste your archive's link once; it's kept on this device only and is never in this code.

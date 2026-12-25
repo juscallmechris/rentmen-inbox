@@ -3,6 +3,9 @@
 // @description  A cleaner inbox for Rentmen messages: last 30 days, each person's city, quick replies.
 // @version      VERSION
 // @match        https://appwebchat.rent.men/*
+// @match        https://rent.men/*
+// @match        https://*.rent.men/*
+// @exclude      https://chatmedia.rent.men/*
 // @run-at       document-start
 // @inject-into  content
 // @grant        GM.xmlHttpRequest
@@ -16,6 +19,12 @@
 
 (function () {
   "use strict";
+  // The main site only gets the discreet view; everything below is for the messenger.
+  if (location.hostname !== "appwebchat.rent.men") {
+    DISCREET_JS
+    return;
+  }
+
   // 1) Put the inbox into the page itself, so it can use Rentmen's own chat requests.
   var s = document.createElement("script");
   s.textContent = PAGE_CODE;
