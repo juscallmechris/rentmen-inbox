@@ -9,6 +9,7 @@ checked byte-for-byte against copies saved on devices at the time
 - **The main site opens as a blank page.** Nothing of rent.men shows, instead of its layout with gray tiles, which looked like photos failing to load.
 - **A small tab on the right edge** slides the blank page away and brings it back. It replaces the Show photos button.
 - Once revealed, the site stays visible as you move between its pages. It's blank again when you tap the tab, switch apps or browser tabs, or lock the phone, and on every new visit.
+- **Your own pages still show:** your profile, your photos and your settings. Settings pages that list other people, like who saw you or your buddy list, stay blank.
 
 ## 1.15.0 (Dec 23, 2026)
 - **Discreet main site.** On rent.men itself (the grid and profiles, not the messenger), photos and videos are plain gray tiles from the moment the page loads. Names and other text stay.
