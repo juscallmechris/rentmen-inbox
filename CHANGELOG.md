@@ -5,6 +5,11 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.16.0 (Dec 25, 2026)
+- **The main site opens as a blank page.** Nothing of rent.men shows, instead of its layout with gray tiles, which looked like photos failing to load.
+- **A small tab on the right edge** slides the blank page away and brings it back. It replaces the Show photos button.
+- Once revealed, the site stays visible as you move between its pages. It's blank again when you tap the tab, switch apps or browser tabs, or lock the phone, and on every new visit.
+
 ## 1.15.0 (Dec 23, 2026)
 - **Discreet main site.** On rent.men itself (the grid and profiles, not the messenger), photos and videos are plain gray tiles from the moment the page loads. Names and other text stay.
 - A **Show photos** button in the bottom-left corner shows them for the page you're on. They're covered again when you go to another page, press Back, switch apps or tabs, or lock the phone.
