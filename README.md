@@ -12,7 +12,7 @@ own requests to read and send messages.
   `python3 tools/build_userscript.py --dist` rebuilds `dist/` from these files.
 
 ## Features
-- Discreet main site: photos on rent.men are plain gray tiles until you tap **Show photos**, and are covered again when you leave the page
+- Discreet main site: rent.men opens as a blank page; a small tab on the right edge reveals and hides it, and it hides itself when you leave the tab or app. Your own profile, photos and settings always show
 - Last 30 days of conversations, newest first, with each person's profile city
 - Search by name, city or anything said in the last 30 days of messages
 - 📚 Full history opens a person in your Rentmen Archive (link pasted once, kept on your device), city filter, Unread and Needs reply filters
