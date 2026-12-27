@@ -8,7 +8,16 @@ function load() {
   if (cache && pcache) return Promise.resolve(cache);
   return chrome.storage.local.get([KEY, PKEY]).then(function (s) {
     pcache = s[PKEY] || {};
-    if (s[KEY]) { cache = s[KEY]; return cache; }
+    if (s[KEY]) {
+      cache = s[KEY];
+      // One-time fix: earlier versions saved a blank city for good when a lookup hit an error or
+      // non-profile page. Retry those.
+      if (!s.rmiLocFix1) {
+        Object.keys(cache).forEach(function (k) { if (cache[k] && !cache[k].loc) cache[k].at = 0; });
+        chrome.storage.local.set({ [KEY]: cache, rmiLocFix1: 1 });
+      }
+      return cache;
+    }
     return fetch(chrome.runtime.getURL("locations.json")).then(function (r) { return r.json(); }).then(function (seed) {
       cache = {};
       Object.keys(seed).forEach(function (k) { cache[k] = { loc: seed[k], at: 0 }; });
@@ -17,12 +26,17 @@ function load() {
   });
 }
 
+// The person's city. Rentmen shows it under "Current Location"; the page title also carries it
+// ("… in - City | Rent.Men" for clients, "… - City | Rent.Men" for advertisers).
 function parse(html) {
-  var m = /Current Location<\/div>[\s\S]{0,400}?<span[^>]*>([^<]+)<\/span>/i.exec(html);
-  if (m) return m[1].trim();
-  var t = /in - (.+?) \| Rent\.Men/.exec(html);
+  var m = /Current Location\s*<\/[a-z0-9]+>[\s\S]{0,400}?<(span|div|p|b|strong)\b[^>]*>\s*([^<]+?)\s*<\//i.exec(html);
+  if (m) return m[2].trim();
+  var title = (/<title[^>]*>([^<]*)<\/title>/i.exec(html) || [])[1] || "";
+  var t = /in - (.+?) \| Rent\.Men/i.exec(title) || /- ([^-|]+?) \| Rent\.Men/i.exec(title);
   return t ? t[1].trim() : "";
 }
+// A real profile page (not an error, sign-in or "checking your browser" page).
+function isProfile(html) { return /Current Location|\| Rent\.Men\s*<\/title>/i.test(html); }
 // What kind of member this is, read from their profile page (version 2 of this check).
 // kind: "adv" (the page title says Male Escort / massage) or "client" (title says "Looking for").
 // label: only a tag that stands alone in its own element, e.g. <span>PLATINUM</span>; words in
@@ -46,7 +60,7 @@ function work() {
   fetch("https://rent.men/" + encodeURIComponent(name), { credentials: "omit" })
     .then(function (r) {
       var same = new URL(r.url).pathname.toLowerCase() === "/" + name.toLowerCase();
-      return r.text().then(function (h) { return same ? { loc: parse(h), n: premCount(h) } : { loc: "", n: null }; });
+      return r.text().then(function (h) { return same && isProfile(h) ? { loc: parse(h), n: premCount(h) } : { loc: "", n: null }; });
     })
     .catch(function () { return null; })
     .then(function (res) {
@@ -66,7 +80,9 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
     var out = {}, prem = {};
     (msg.names || []).forEach(function (n) {
       var k = String(n).toLowerCase(), v = c[k], p = pcache[k];
-      if (v) out[k] = v.loc;
+      if (v && v.loc) out[k] = v.loc;
+      // A blank city is retried once a day, in case the lookup failed rather than the city being empty.
+      if (v && !v.loc && Date.now() - (v.at || 0) > 86400000 && queue.indexOf(n) < 0) queue.push(n);
       if (p) prem[k] = p.n;
       if ((!v || !p || (p.n !== null && (typeof p.n !== "object" || p.n.v !== 2)) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
     });

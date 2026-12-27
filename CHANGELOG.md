@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.17.1 (Dec 27, 2026)
+- **Cities fill in again.** When a profile lookup hit an error page, a sign-in or "checking your browser" page, or a redirect, the inbox saved a blank city for that person and never looked again. Now only real profile pages are saved, blank cities are retried once a day, and all the blanks saved before are retried once.
+- The city is read from the "Current Location" box in more layouts, and from the page title as a fallback (advertisers' titles too).
+
 ## 1.17.0 (Dec 27, 2026)
 - **Removed the photo hiding** added in 1.15.0 and 1.16.0: the blank page and the side tab are gone, and rent.men looks normal again. The script runs only on the messenger, as before.
 

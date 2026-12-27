@@ -32,7 +32,12 @@
       if (v) { try { cache = JSON.parse(v); } catch (e) { cache = null; } }
       if (!cache) { cache = {}; Object.keys(SEED).forEach(function (k) { cache[k] = SEED[k]; }); }
       try { pcache = JSON.parse(vs[1] || "{}") || {}; } catch (e) { pcache = {}; }
-      return cache;
+      return GM.getValue("rmiLocFix1", 0).then(function (fixed) {
+        // One-time fix: earlier versions saved a blank city for good when a lookup hit an error or
+        // non-profile page. Retry those.
+        if (!fixed) { Object.keys(cache).forEach(function (k) { if (!cache[k] && pcache[k]) pcache[k].at = 0; }); save(); GM.setValue("rmiLocFix1", 1); }
+        return cache;
+      });
     });
   }
   function save() { try { GM.setValue("rmiLocations", JSON.stringify(cache)); GM.setValue("rmiPremium", JSON.stringify(pcache)); } catch (e) {} }
@@ -51,12 +56,17 @@
     var since = ms ? Date.parse(ms[1]) || 0 : 0;
     return { v: 2, kind: kind, label: label, since: since };
   }
+  // The person's city. Rentmen shows it under "Current Location"; the page title also carries it
+  // ("… in - City | Rent.Men" for clients, "… - City | Rent.Men" for advertisers).
   function parse(html) {
-    var m = /Current Location<\/div>[\s\S]{0,400}?<span[^>]*>([^<]+)<\/span>/i.exec(html);
-    if (m) return m[1].trim();
-    var t = /in - (.+?) \| Rent\.Men/.exec(html);
+    var m = /Current Location\s*<\/[a-z0-9]+>[\s\S]{0,400}?<(span|div|p|b|strong)\b[^>]*>\s*([^<]+?)\s*<\//i.exec(html);
+    if (m) return m[2].trim();
+    var title = (/<title[^>]*>([^<]*)<\/title>/i.exec(html) || [])[1] || "";
+    var t = /in - (.+?) \| Rent\.Men/i.exec(title) || /- ([^-|]+?) \| Rent\.Men/i.exec(title);
     return t ? t[1].trim() : "";
   }
+  // A real profile page (not an error, sign-in or "checking your browser" page).
+  function isProfile(html) { return /Current Location|\| Rent\.Men\s*<\/title>/i.test(html); }
   function work() {
     if (running || !queue.length) return;
     running = true;
@@ -76,7 +86,7 @@
           var final = String(r.finalUrl || "");
           var same = !final || new URL(final).pathname.toLowerCase() === "/" + name.toLowerCase();
           var h = r.responseText || "";
-          if (same) done(parse(h), premCount(h)); else done("", null);
+          if (same && isProfile(h)) done(parse(h), premCount(h)); else done("", null);
         },
         onerror: function () { done(null); }, ontimeout: function () { done(null); }
       });
@@ -116,7 +126,8 @@
         var k = String(n).toLowerCase(), p = pcache[k];
         if (k in c && c[k]) out[k] = c[k];
         if (p) prem[k] = p.n;
-        if ((!(k in c) || !p || (p.n !== null && (typeof p.n !== "object" || p.n.v !== 2)) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
+        // A blank city is retried once a day, in case the lookup failed rather than the city being empty.
+        if ((!(k in c) || (!c[k] && (!p || Date.now() - p.at > 86400000)) || !p || (p.n !== null && (typeof p.n !== "object" || p.n.v !== 2)) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
       });
       window.postMessage({ rmi: "loc-res", map: out, prem: prem }, location.origin);
       work();
