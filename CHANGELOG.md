@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.17.0 (Dec 27, 2026)
+- **Removed the photo hiding** added in 1.15.0 and 1.16.0: the blank page and the side tab are gone, and rent.men looks normal again. The script runs only on the messenger, as before.
+
 ## 1.16.0 (Dec 25, 2026)
 - **The main site opens as a blank page.** Nothing of rent.men shows, instead of its layout with gray tiles, which looked like photos failing to load.
 - **A small tab on the right edge** slides the blank page away and brings it back. It replaces the Show photos button.
