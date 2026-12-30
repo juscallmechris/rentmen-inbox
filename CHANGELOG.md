@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.17.3 (Dec 30, 2026)
+- **Cities and ✨ Polish work in Tampermonkey.** A safety check compared messages against `window`, which is a stand-in inside Tampermonkey, so every city lookup and Polish request was ignored. It now checks the page's address instead. The iPhone and the Chrome add-on weren't affected by this.
+
 ## 1.17.2 (Dec 30, 2026)
 - When city lookups keep failing, a short orange note under the city picker says how many failed and why the last one did (for example "rent.men answered 403", or the title of the page that came back instead of a profile). If the city finder isn't answering at all, it says that instead.
 

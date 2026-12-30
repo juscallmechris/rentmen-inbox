@@ -106,10 +106,12 @@
       });
     } catch (e) { done(null); }
   }
+  // Messages are checked by origin, not `e.source !== window`: in Tampermonkey's sandbox `window` is a
+  // stand-in, so that comparison never matches and every request was ignored.
   // Grammar polish. The key is kept only in this userscript's storage on this device.
   POLISH_JS
   window.addEventListener("message", function (e) {
-    if (e.source !== window || !e.data || e.data.rmi !== "pol-req") return;
+    if (e.origin !== location.origin || !e.data || e.data.rmi !== "pol-req") return;
     var d = e.data;
     function answer(res) { window.postMessage({ rmi: "pol-res", id: d.id, res: res }, location.origin); }
     if (d.op === "polish-key") {
@@ -132,7 +134,7 @@
     });
   });
   window.addEventListener("message", function (e) {
-    if (e.source !== window || !e.data || e.data.rmi !== "loc-req") return;
+    if (e.origin !== location.origin || !e.data || e.data.rmi !== "loc-req") return;
     var names = e.data.names || [];
     load().then(function (c) {
       var out = {}, prem = {};
