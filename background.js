@@ -53,16 +53,32 @@ function premCount(html) {
   return { v: 2, kind: kind, label: label, since: since };
 }
 
+// How city lookups are going, shown in the inbox when they fail (so problems can be seen without
+// developer tools): found = cities read, blank = profiles with no city we could read, fail = no profile.
+var LOOK = { found: 0, blank: 0, fail: 0, last: "" };
+function lookNote(name, code, finalPath, html, loc, ok) {
+  var title = ((/<title[^>]*>([^<]*)<\/title>/i.exec(html || "") || [])[1] || "").trim().slice(0, 60);
+  if (ok && loc) { LOOK.found++; return; }
+  if (ok) { LOOK.blank++; LOOK.last = name + ": profile opened but no city found (page title \u201c" + title + "\u201d)"; return; }
+  LOOK.fail++;
+  LOOK.last = name + ": " + (code === 0 ? "couldn't reach rent.men" : code && code !== 200 ? "rent.men answered " + code
+    : finalPath ? "sent to " + finalPath + " instead of the profile" : "got \u201c" + title + "\u201d instead of a profile");
+}
+
 function work() {
   if (running || !queue.length) return;
   running = true;
   var name = queue.shift();
   fetch("https://rent.men/" + encodeURIComponent(name), { credentials: "omit" })
     .then(function (r) {
-      var same = new URL(r.url).pathname.toLowerCase() === "/" + name.toLowerCase();
-      return r.text().then(function (h) { return same && isProfile(h) ? { loc: parse(h), n: premCount(h) } : { loc: "", n: null }; });
+      var path = new URL(r.url).pathname, same = path.toLowerCase() === "/" + name.toLowerCase();
+      return r.text().then(function (h) {
+        var ok = r.status === 200 && same && isProfile(h), loc = ok ? parse(h) : "";
+        lookNote(name, r.status, same ? "" : path, h, loc, ok);
+        return ok ? { loc: loc, n: premCount(h) } : { loc: "", n: null };
+      });
     })
-    .catch(function () { return null; })
+    .catch(function () { lookNote(name, 0, "", "", "", false); return null; })
     .then(function (res) {
       if (res !== null) {
         var k = name.toLowerCase();
@@ -87,7 +103,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
       if ((!v || !p || (p.n !== null && (typeof p.n !== "object" || p.n.v !== 2)) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
     });
     work();
-    reply({ map: out, prem: prem });
+    reply({ map: out, prem: prem, look: LOOK });
   });
   return true;
 });

@@ -67,6 +67,18 @@
   }
   // A real profile page (not an error, sign-in or "checking your browser" page).
   function isProfile(html) { return /Current Location|\| Rent\.Men\s*<\/title>/i.test(html); }
+  // How city lookups are going, shown in the inbox when they fail (so problems can be seen without
+  // developer tools): found = cities read, blank = profiles with no city we could read, fail = no profile.
+  var LOOK = { found: 0, blank: 0, fail: 0, last: "" };
+  function lookNote(name, code, finalPath, html, loc, ok) {
+    var title = ((/<title[^>]*>([^<]*)<\/title>/i.exec(html || "") || [])[1] || "").trim().slice(0, 60);
+    if (ok && loc) { LOOK.found++; return; }
+    if (ok) { LOOK.blank++; LOOK.last = name + ": profile opened but no city found (page title \u201c" + title + "\u201d)"; return; }
+    LOOK.fail++;
+    LOOK.last = name + ": " + (code === 0 ? "couldn't reach rent.men" : code && code !== 200 ? "rent.men answered " + code
+      : finalPath ? "sent to " + finalPath + " instead of the profile" : "got \u201c" + title + "\u201d instead of a profile");
+  }
+
   function work() {
     if (running || !queue.length) return;
     running = true;
@@ -75,7 +87,7 @@
       if (loc !== null) {
         var k = name.toLowerCase(); cache[k] = loc; pcache[k] = { n: n, at: Date.now() }; save();
         var o = {}, p = {}; if (loc) o[k] = loc; p[k] = n;
-        window.postMessage({ rmi: "loc-res", map: o, prem: p }, location.origin);
+        window.postMessage({ rmi: "loc-res", map: o, prem: p, look: LOOK }, location.origin);
       }
       setTimeout(function () { running = false; work(); }, 1000);
     };
@@ -85,10 +97,12 @@
         onload: function (r) {
           var final = String(r.finalUrl || "");
           var same = !final || new URL(final).pathname.toLowerCase() === "/" + name.toLowerCase();
-          var h = r.responseText || "";
-          if (same && isProfile(h)) done(parse(h), premCount(h)); else done("", null);
+          var h = r.responseText || "", st = +r.status || 0;
+          var ok = (st === 200 || st === 0) && same && isProfile(h), loc = ok ? parse(h) : "";
+          lookNote(name, st || 200, same ? "" : (function () { try { return new URL(final).pathname; } catch (x) { return final; } })(), h, loc, ok);
+          if (ok) done(loc, premCount(h)); else done("", null);
         },
-        onerror: function () { done(null); }, ontimeout: function () { done(null); }
+        onerror: function () { lookNote(name, 0, "", "", "", false); done(null); }, ontimeout: function () { lookNote(name, 0, "", "", "", false); done(null); }
       });
     } catch (e) { done(null); }
   }
@@ -129,7 +143,7 @@
         // A blank city is retried once a day, in case the lookup failed rather than the city being empty.
         if ((!(k in c) || (!c[k] && (!p || Date.now() - p.at > 86400000)) || !p || (p.n !== null && (typeof p.n !== "object" || p.n.v !== 2)) || Date.now() - p.at > PREM_TTL) && queue.indexOf(n) < 0) queue.push(n);
       });
-      window.postMessage({ rmi: "loc-res", map: out, prem: prem }, location.origin);
+      window.postMessage({ rmi: "loc-res", map: out, prem: prem, look: LOOK }, location.origin);
       work();
     });
   });

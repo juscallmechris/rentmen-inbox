@@ -5,6 +5,9 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.17.2 (Dec 30, 2026)
+- When city lookups keep failing, a short orange note under the city picker says how many failed and why the last one did (for example "rent.men answered 403", or the title of the page that came back instead of a profile). If the city finder isn't answering at all, it says that instead.
+
 ## 1.17.1 (Dec 27, 2026)
 - **Cities fill in again.** When a profile lookup hit an error page, a sign-in or "checking your browser" page, or a redirect, the inbox saved a blank city for that person and never looked again. Now only real profile pages are saved, blank cities are retried once a day, and all the blanks saved before are retried once.
 - The city is read from the "Current Location" box in more layouts, and from the page title as a fallback (advertisers' titles too).

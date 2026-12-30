@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var APP_VERSION = "1.17.1";  // keep in step with manifest.json (the build scripts check)
+  var APP_VERSION = "1.17.2";  // keep in step with manifest.json (the build scripts check)
   var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, prem: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
@@ -152,6 +152,7 @@
   #rmi .pm.gold{background:#d4a72c;color:#2b1d00}
   #rmi .pm.platinum{background:#b9c2cc;color:#1d2530}
   #rmi .pm.inactive{background:transparent;color:var(--muted);border:1px solid var(--muted)}
+  #rmi .look{font-size:11.5px;color:var(--warn);line-height:1.35;overflow-wrap:anywhere}
   #rmi-switch{position:fixed;left:12px;bottom:12px;z-index:2147483001;border:0;border-radius:999px;padding:8px 14px;background:#0f6b6b;color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
   @media (max-width:760px){#rmi{grid-template-columns:minmax(0,1fr)}#rmi.reading .side{display:none}#rmi:not(.reading) .main{display:none}#rmi .back{display:inline}}
   `;
@@ -202,7 +203,19 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   // ---------- locations (via the extension's background worker) ----------
+  var lookAnswered = false, lookTimer = 0;
+  function showLook(L) {
+    if (!L) { lookBox.hidden = true; return; }
+    var bad = (L.fail || 0) + (L.blank || 0);
+    if (bad >= 3 && bad > (L.found || 0)) {
+      lookBox.hidden = false;
+      lookBox.textContent = "Cities: " + (L.found || 0) + " found, " + bad + " failed. Last: " + (L.last || "unknown");
+    } else lookBox.hidden = true;
+  }
   function wantLocations(names) {
+    if (!lookTimer) lookTimer = setTimeout(function () {
+      if (!lookAnswered) { lookBox.hidden = false; lookBox.textContent = "Cities: the city finder isn't answering. Refresh this page; if it stays, the add-on or Tampermonkey part isn't running."; }
+    }, 20000);
     var need = names.filter(function (n) { var k = n.toLowerCase(); return !(k in S.locs) || !(k in S.prem) || (S.prem[k] !== null && (typeof S.prem[k] !== "object" || S.prem[k].v !== 2)); });
     if (need.length) window.postMessage({ rmi: "loc-req", names: need }, location.origin);
   }
@@ -210,6 +223,7 @@
     if (e.source !== window || !e.data || e.data.rmi !== "loc-res") return;
     Object.keys(e.data.map).forEach(function (k) { S.locs[k] = e.data.map[k]; });
     var pm = e.data.prem || {}; Object.keys(pm).forEach(function (k) { S.prem[k] = pm[k]; });
+    lookAnswered = true; showLook(e.data.look);
     renderList(); renderHead();
   });
   // Profile pages are addressed by username. Rentmen sends each person's current username with
@@ -387,7 +401,9 @@
   flagged.title = "Conversations you saved to follow up on";
   row1.append(q, unread, needs, flagged);
   var city = el("select"); city.setAttribute("aria-label", "City");
-  top.append(brand, row1, city);
+  // Shown only when city lookups are failing, with the latest reason, so it can be reported.
+  var lookBox = el("div", "look"); lookBox.hidden = true;
+  top.append(brand, row1, city, lookBox);
   var list = el("div", "list");
   side.append(top, list);
   // Drag the edge of the inbox panel to make it wider or narrower (computers). Double-click resets it.

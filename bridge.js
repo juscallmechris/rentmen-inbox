@@ -3,7 +3,7 @@
 // the extension ("Extension context invalidated"); it then answers with nothing until the tab is refreshed.
 window.addEventListener("message", function (e) {
   if (e.source !== window || !e.data || e.data.rmi !== "loc-req") return;
-  function answer(res) { window.postMessage({ rmi: "loc-res", map: (res && res.map) || {}, prem: (res && res.prem) || {} }, location.origin); }
+  function answer(res) { window.postMessage({ rmi: "loc-res", map: (res && res.map) || {}, prem: (res && res.prem) || {}, look: res && res.look }, location.origin); }
   try {
     if (!chrome.runtime || !chrome.runtime.id) return answer(null);
     chrome.runtime.sendMessage({ type: "locations", names: e.data.names }, function (res) {
