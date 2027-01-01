@@ -20,6 +20,7 @@ own requests to read and send messages.
 - Premium badge, new-account tag, online history and chat length, to judge who's serious
 - Read and reply (Enter sends and Shift+Enter adds a line on computers; return adds a line on phones)
 - Quick emoji row above the reply box, plus a drawer with more (😀 More)
+- 📍 City message: one tap loads your saved message into the reply box; change the city and dates in one place as you travel (stays on each device)
 - ✨ Polish: one click fixes typos and grammar in your reply with Claude (Undo to go back), keeping slang and AAVE (reads the last 10 messages of the chat for context; needs your own Anthropic API key, stored only on your device)
 - Pasted text keeps its line and paragraph breaks, in the inbox and in Rentmen's own message box
 - Send someone your old chat history as images (📜 History)

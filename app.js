@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var APP_VERSION = "1.17.3";  // keep in step with manifest.json (the build scripts check)
+  var APP_VERSION = "1.18.0";  // keep in step with manifest.json (the build scripts check)
   var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, prem: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
@@ -118,6 +118,19 @@
   #rmi form .emod .g{display:flex;flex-wrap:wrap;gap:2px;max-height:190px;overflow-y:auto}
   #rmi form .emod .none{font-size:12.5px;color:var(--muted);padding:6px}
   #rmi form .att{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:10px;padding:0 12px;font-size:18px}
+  /* City message: a saved message whose city and dates change as you travel */
+  #rmi form .pre{flex-basis:100%;display:flex;gap:6px;min-width:0}
+  #rmi form .pre button{border:1px solid var(--rule);background:var(--bg);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600}
+  #rmi form .pre .ld{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:var(--accent);color:var(--accent)}
+  #rmi form .pre .ed{flex:none}
+  #rmi .preed{border-bottom:0;border-top:1px solid var(--rule);max-height:75vh;overflow-y:auto;flex:none}
+  #rmi .preed label{flex:1 1 130px;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+  #rmi .preed label.w{flex-basis:100%}
+  #rmi .flagbar.preed input{flex:none;width:100%}
+  #rmi .preed:not([hidden])+form{display:none}
+  #rmi .preed textarea{width:100%;resize:vertical;min-height:76px}
+  #rmi .preed .pv{flex-basis:100%;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid var(--accent);padding-left:10px}
+  #rmi .preed .tip{flex-basis:100%;font-size:12.5px;color:var(--warn)}
   #rmi .up{font-size:12.5px;color:var(--muted);padding:6px 20px 0}
   #rmi .empty{margin:auto;color:var(--muted);text-align:center;max-width:42ch;padding:30px}
   #rmi .err{color:var(--warn);font-size:12.5px;padding:6px 20px 0}
@@ -517,9 +530,10 @@
   box.addEventListener("keydown", function (e) { if (e.key === "Escape" && !emod.hidden) emoMore.click(); });
   var polbtn = el("button", "polbtn", "✨"); polbtn.type = "button"; polbtn.title = "Polish: fix typos and grammar in your reply (Ctrl+Enter)"; polbtn.setAttribute("aria-label", "Polish my reply");
   var polBar = el("div", "polbar"); polBar.hidden = true;
-  form.append(emo, emod, polBar, att, polbtn, box, send, file);
+  var preRow = el("div", "pre"), preEd = el("div", "flagbar preed"); preEd.hidden = true;
+  form.append(preRow, emo, emod, polBar, att, polbtn, box, send, file);
   var up = el("div", "up"); up.hidden = true;
-  main.append(head, flagbar, histbar, arcbar, thread, err, up, form);
+  main.append(head, flagbar, histbar, arcbar, thread, err, up, preEd, form);
   // ---------- grammar polish ----------
   // ✨ next to the reply box sends what you wrote to Claude and puts back a cleaned-up version:
   // typos and grammar fixed, same meaning, casual voice with slang and AAVE kept. Undo puts your
@@ -600,6 +614,91 @@
   // Once you edit the polished text yourself, the note goes away.
   box.addEventListener("input", function () { if (polAfter !== null && box.value !== polAfter && !polBar.querySelector("input")) { polAfter = null; polHide(); } });
   form.addEventListener("submit", function () { polAfter = null; if (!polBar.querySelector("input")) polHide(); });
+
+  // ---------- city message ----------
+  // One saved message with {city} and {dates} in it. Loading fills the reply box and never sends.
+  // Moving to a new city means changing the city and dates, not the wording. Kept on this device.
+  // The editor sits outside the reply form, so Enter in its fields can't send anything.
+  var PRE_KEY = "rmiCityMsg", PRE_START = "Hey, I'll be in {city} {dates}. Are you around?";
+  function preGet() {
+    var p = lsJ(PRE_KEY);
+    return { city: String(p.city || ""), dates: String(p.dates || ""), text: String(p.text || "") };
+  }
+  function preFill(p) {
+    var t = p.text.split("{city}").join(p.city);
+    // With no dates, also drop the space in front of them so no gap is left behind.
+    t = p.dates ? t.split("{dates}").join(p.dates) : t.replace(/[ \t]*\{dates\}/g, "");
+    return t.trim();
+  }
+  // A message typed with the real city (or dates) in it still follows the next change.
+  function preToken(text, value, token) {
+    if (value.length < 3 || text.indexOf(token) >= 0) return text;
+    var re = new RegExp("(^|[^\\p{L}\\p{N}])" + value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "giu");
+    return text.replace(re, function (all, before) { return before + token; });
+  }
+  function preReady(p) { return !!p.text && !(p.text.indexOf("{city}") >= 0 && !p.city); }
+  function preShow() {
+    var p = preGet(); preRow.textContent = "";
+    if (!preReady(p)) { preRow.append(polBtn("📍 Set up a city message", "ld", function () { preEdit(); })); return; }
+    var ld = polBtn("📍 Load: " + ([p.city, p.dates].filter(Boolean).join(", ") || "my message"), "ld", preLoad);
+    ld.title = "Put this in the reply box (doesn't send):\n\n" + preFill(p);
+    var ed = polBtn("Change city", "ed", preEdit);
+    preRow.append(ld, ed);
+  }
+  function preLoad() {
+    var p = preGet();
+    if (S.sending) return;
+    if (!preReady(p)) return preEdit();
+    var was = box.value, t = preFill(p);
+    function put(v) { box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); if (!phoneOnly) box.focus(); }
+    polAfter = t; put(t);
+    polMsg("Loaded. Look it over, then press Send.");
+    if (was.trim() && was !== t) polBar.append(polBtn("Undo", null, function () { polAfter = null; put(was); polMsg("Back to what you wrote."); }));
+  }
+  function preEdit() {
+    var p = preGet(); preEd.textContent = ""; preEd.hidden = false;
+    function field(label, node, cls) { var l = el("label", cls || null, label); l.append(node); return l; }
+    var c = el("input"), d = el("input"), t = el("textarea"), pv = el("div", "pv"), tip = el("div", "tip");
+    c.value = p.city; c.placeholder = "Chicago"; c.autocomplete = "off";
+    d.value = p.dates; d.placeholder = "Jan 5 to 8"; d.autocomplete = "off";
+    t.value = p.text || PRE_START; t.rows = 3;
+    function read() {
+      var o = { city: c.value.trim(), dates: d.value.trim(), text: t.value.trim() };
+      o.text = preToken(preToken(o.text, o.city, "{city}"), o.dates, "{dates}");
+      return o;
+    }
+    function draw() {
+      var o = read();
+      pv.textContent = preFill({ city: o.city || "(city)", dates: o.dates, text: o.text }); pv.hidden = !o.text;
+      tip.textContent = !o.text ? "" : o.text.indexOf("{city}") < 0 ? "Your message doesn't use the city. Tap + City to add it."
+        : o.dates && o.text.indexOf("{dates}") < 0 ? "Your message doesn't use the dates. Tap + Dates to add them." : "";
+      tip.hidden = !tip.textContent;
+    }
+    function add(token) { t.setRangeText(token, t.selectionStart, t.selectionEnd, "end"); t.focus(); draw(); }
+    function save(load) {
+      var o = read();
+      if (!o.text) return t.focus();
+      if (!preReady(o)) return c.focus();
+      try { localStorage.setItem(PRE_KEY, JSON.stringify(o)); }
+      catch (e) { tip.textContent = "Couldn't save on this device. Its storage may be full."; tip.hidden = false; return; }
+      preEd.hidden = true; preShow();
+      if (load) preLoad();
+    }
+    [c, d, t].forEach(function (n) {
+      n.addEventListener("input", draw);
+      n.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") preEd.hidden = true;
+        else if (e.key === "Enter" && n !== t && !e.isComposing) { e.preventDefault(); save(false); }
+      });
+    });
+    preEd.append(field("City", c), field("Dates (optional)", d), field("Message. {city} and {dates} fill in from above", t, "w"),
+      polBtn("+ City", null, function () { add("{city}"); }), polBtn("+ Dates", null, function () { add("{dates}"); }), tip, pv,
+      polBtn("Save and load", "go", function () { save(true); }), polBtn("Save", null, function () { save(false); }),
+      polBtn("Cancel", null, function () { preEd.hidden = true; }));
+    draw(); c.focus(); c.select();
+  }
+  window.addEventListener("storage", function (e) { if (e.key === PRE_KEY) preShow(); });
+  preShow();
 
   root.append(side, main, rail);
   setPin(pinned);
@@ -877,7 +976,7 @@
   }
 
   function openConv(c) {
-    S.open = c; drawer(); clearTimeout(peekTimer); root.classList.remove("peek"); S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true; histbar.hidden = true;
+    S.open = c; drawer(); clearTimeout(peekTimer); root.classList.remove("peek"); S.msgs = []; S.olderPage = 1; S.hasOlder = false; err.textContent = ""; flagbar.hidden = true; histbar.hidden = true; preEd.hidden = true;
     root.classList.add("reading"); renderHead(); renderList();
     thread.textContent = ""; thread.append(el("div", "empty", "Loading…"));
     form.hidden = false; box.focus();

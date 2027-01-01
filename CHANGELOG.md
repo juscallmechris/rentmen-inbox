@@ -5,6 +5,10 @@ repository existed were rebuilt from the development record; four of them were
 checked byte-for-byte against copies saved on devices at the time
 (1.0.0, 1.0.1, 1.1.1, 1.3.0), and the iPhone build of 1.4.0 regenerates exactly.
 
+## 1.18.0 (Dec 31, 2026)
+- **📍 City message.** A saved message you load into the reply box with one tap, above the emojis. It fills the box and never sends by itself. If you had already typed something, Undo brings it back.
+- **Change city** updates the city and dates in one place, and the message follows. The wording can be edited there too, with a preview. It's kept on each device separately.
+
 ## 1.17.3 (Dec 30, 2026)
 - **Cities and ✨ Polish work in Tampermonkey.** A safety check compared messages against `window`, which is a stand-in inside Tampermonkey, so every city lookup and Polish request was ignored. It now checks the page's address instead. The iPhone and the Chrome add-on weren't affected by this.
 
