@@ -7,7 +7,7 @@
   window.__rmiLoaded = true;
 
   var DAYS = 30, POLL_MS = 20000;
-  var APP_VERSION = "1.17.3";  // keep in step with manifest.json (the build scripts check)
+  var APP_VERSION = "1.17.4";  // keep in step with manifest.json (the build scripts check)
   var S = { convs: [], open: null, msgs: [], me: null, filter: "", city: "", unreadOnly: false, replyOnly: false, locs: {}, prem: {}, flags: {}, flagOnly: false, loading: false, olderPage: 0, hasOlder: false, sending: false };
 
   // ---------- style ----------
@@ -95,6 +95,7 @@
   #rmi .m.me{align-items:flex-end}
   #rmi .b{max-width:min(62ch,78%);padding:7px 12px;border-radius:14px;background:var(--bub);white-space:pre-wrap;overflow-wrap:anywhere}
   #rmi .m.me .b{background:var(--accent);color:var(--ink)}
+  #rmi .b a.url{color:inherit;text-decoration:underline;text-underline-offset:2px;unicode-bidi:isolate}
   #rmi .m .tm{font-size:10.5px;color:var(--muted);margin:2px 6px 0;font-variant-numeric:tabular-nums}
   #rmi .older{display:block;margin:4px auto 10px;border:1px solid var(--rule);background:var(--panel);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:12.5px}
   #rmi form{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--rule);background:var(--panel)}
@@ -181,6 +182,39 @@
     if (t === "2") return "[Call]"; if (t === "3") return "[Photo]"; if (t === "4") return "[Video]"; if (t === "7") return "[GIF]";
     if (t === "5") return "[Map pin]";
     return decode(m.message).replace(/<br\s*\/?>[ \t]*(\r?\n)?/gi, "\n");
+  }
+  // ---------- links in messages ----------
+  // Message text comes from strangers, so it is only ever added as text, never as HTML. A link is
+  // made only for an http(s) address whose real destination is the one you can read: no
+  // "google.com@other.site", no look-alike letters from other alphabets, no bare IP addresses.
+  var URL_RE = /(https?:\/\/[^\s<>"\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]+)|(^|[^\w@.\/:\-\u00c0-\u024f\u0370-\u1fff])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?(?:[\/?#][^\s<>"\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]*)?)/gi;
+  // Endings that count as an address without http:// or www. Others need a path (t.me/name), so "call.me" stays text.
+  var URL_TLD = /\.(com|net|org|edu|gov|io|app|dev|men|gay|xxx|info|biz|tv|fm|shop|site|online|store|club|co\.uk|com\.au|com\.br|com\.mx)$/i;
+  function trimUrl(u) {
+    for (;;) {
+      var c = u.slice(-1);
+      if (/[.,!?;:'*_~\u2019\u201d\u2026]/.test(c) ||
+          (c === ")" && u.split(")").length > u.split("(").length) || (c === "]" && u.split("]").length > u.split("[").length)) u = u.slice(0, -1);
+      else return u;
+    }
+  }
+  function safeUrl(shown, bare) {
+    var u; try { u = new URL(bare ? "https://" + shown : shown); } catch (e) { return null; }
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password) return null;
+    if (!/\.[a-z]{2,24}$/.test(u.hostname) || /(^|\.)xn--/.test(u.hostname)) return null;
+    if (bare && !/^www\./i.test(shown) && !URL_TLD.test(u.hostname) && !/^[^\/?#]+\/./.test(shown)) return null;
+    return u.href;
+  }
+  function addLinked(node, s) {
+    var at = 0, m; URL_RE.lastIndex = 0;
+    while ((m = URL_RE.exec(s))) {
+      var bare = !m[1], shown = trimUrl(m[1] || m[3]), from = m.index + (bare ? m[2].length : 0), end = from + shown.length;
+      if (bare && /[@\w\-\u00c0-\u024f\u0370-\u1fff]/.test(s.charAt(end))) continue;
+      var href = safeUrl(shown, bare); if (!href) continue;
+      var a = el("a", "url", shown); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = href;
+      node.append(s.slice(at, from), a); at = end;
+    }
+    node.append(s.slice(at));
   }
   function ready() { return window.__rmiHeaders && window.__rmiHeaders["rm-authentication"] && window.__rmiBase; }
   function api(path, params) {
@@ -939,7 +973,10 @@
         var img = el("img", "ph"); img.loading = "lazy"; img.alt = "Photo"; img.src = base + "thumb/" + encodeURIComponent(pj.folder_id) + "/" + encodeURIComponent(pj.name);
         img.onerror = function () { bub.className = "b"; bub.textContent = "[Photo no longer available]"; };
         link.append(img); bub.append(link);
-      } else bub = el("div", "b", String(m.type_id) === "3" ? "[Photo no longer available]" : (text(m) || "[no text]"));
+      } else {
+        bub = el("div", "b");
+        addLinked(bub, String(m.type_id) === "3" ? "[Photo no longer available]" : (text(m) || "[no text]"));
+      }
       if (S.filter && S.filter.length >= 2 && bub.textContent.toLowerCase().indexOf(S.filter) >= 0) bub.classList.add("hit");
       w.append(bub, el("div", "tm", d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
       bub.title = "Tap for options";
